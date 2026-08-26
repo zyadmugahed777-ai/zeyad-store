@@ -6,7 +6,7 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '..', '.env') });
 const assert = require('assert');
 const { getRepositories, getActiveAdapterType } = require('../repositories');
-const SqliteSessionStore = require('../services/sqlite-session-store');
+const SessionStore = require('../services/session-store');
 const { getNajmSettings, getNajmInstructions } = require('../services/ai/najm-settings-store');
 const { executeCustomerTool } = require('../services/ai/customer-tools');
 const { searchProductsHybrid } = require('../services/ai/hybrid-search');
@@ -41,8 +41,8 @@ async function runSessionAndNajmSuite() {
   // =========================================================================
   // WORKSTREAM 1: SESSION STORE ASYNC / CALLBACK CONTRACT
   // =========================================================================
-  console.log('\n--- 2. SqliteSessionStore Callback API & Async Resolution ---');
-  const store = new SqliteSessionStore({ ttl: 3600 });
+  console.log('\n--- 2. SessionStore Callback API & Async Resolution ---');
+  const store = new SessionStore({ ttl: 3600 });
   const testSid = 'test-sess-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
   const testSessionData = {
     cookie: {

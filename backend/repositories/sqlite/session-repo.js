@@ -2,7 +2,7 @@
  * SQLite Session Repository
  * 
  * Encapsulates all database queries for sessions and guest_sessions tables.
- * Used by SqliteSessionStore and guest session tracking.
+ * Used by SessionStore and guest session tracking.
  * Pure data access layer — 0 Express dependencies.
  */
 

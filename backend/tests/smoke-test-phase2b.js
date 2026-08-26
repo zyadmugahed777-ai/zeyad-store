@@ -18,7 +18,7 @@ const session = require('express-session');
 const cheerio = require('cheerio');
 const { getDb, initDatabase } = require('../config/database');
 const { cmsService } = require('../services/cms-service');
-const SqliteSessionStore = require('../services/sqlite-session-store');
+const SessionStore = require('../services/session-store');
 const visualCmsMiddleware = require('../middleware/visual-cms');
 
 async function runPhase2BSmokeTest() {
@@ -35,7 +35,7 @@ async function runPhase2BSmokeTest() {
 
   // Session Store
   app.use(session({
-    store: new SqliteSessionStore({ db }),
+    store: new SessionStore({ db }),
     secret: 'smoke-test-phase2b-secret',
     resave: false,
     saveUninitialized: false

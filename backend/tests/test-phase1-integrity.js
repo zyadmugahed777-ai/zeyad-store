@@ -10,7 +10,7 @@ const { cartService } = require('../services/cart-service');
 const { currencyService } = require('../services/currency-service');
 const { settingsService } = require('../services/settings-service');
 const { calculatorService } = require('../services/calculator-service');
-const SqliteSessionStore = require('../services/sqlite-session-store');
+const SessionStore = require('../services/session-store');
 
 async function runTests() {
   console.log('\n==================================================');
@@ -295,7 +295,7 @@ async function runTests() {
   // ----------------------------------------------------
   console.log('\n--- 5. Testing Persistent SQLite Session Store ---');
 
-  const sessionStore = new SqliteSessionStore({ db });
+  const sessionStore = new SessionStore({ db });
   const testSid = `sess_unit_test_${Date.now()}`;
   const testSessionData = {
     admin: { id: 1, username: 'admin', role: 'Super Admin' },

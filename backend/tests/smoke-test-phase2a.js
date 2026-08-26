@@ -11,7 +11,7 @@ const express = require('express');
 const session = require('express-session');
 const { getDb, initDatabase } = require('../config/database');
 const { productService } = require('../services/product-service');
-const SqliteSessionStore = require('../services/sqlite-session-store');
+const SessionStore = require('../services/session-store');
 
 async function runSmokeTest() {
   console.log('\n================================================================');
@@ -28,7 +28,7 @@ async function runSmokeTest() {
 
   // Session
   app.use(session({
-    store: new SqliteSessionStore({ db }),
+    store: new SessionStore({ db }),
     secret: 'smoke-test-secret',
     resave: false,
     saveUninitialized: false

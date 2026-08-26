@@ -2,7 +2,7 @@
  * Zeyad For Business — Phase 7E End-to-End Verification Suite
  * 
  * SESSION PERSISTENCE REPOSITORY EXTRACTION
- * (sqlite-session-store.js -> SqliteSessionRepo)
+ * (session-store.js -> SqliteSessionRepo)
  * 
  * Tests:
  * 1. Admin session create
@@ -27,7 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const { getDb } = require('../config/database');
 const { getRepositories, resetRepositories } = require('../repositories');
-const SqliteSessionStore = require('../services/sqlite-session-store');
+const SessionStore = require('../services/session-store');
 
 let passed = 0;
 let failed = 0;
@@ -95,7 +95,7 @@ async function runPhase7eTests() {
   const db = getDb();
   resetRepositories();
   const repos = getRepositories();
-  const store = new SqliteSessionStore({ db, ttl: 86400 });
+  const store = new SessionStore({ db, ttl: 86400 });
 
   // ----------------------------------------------------
   // Test 1: Admin Session Lifecycle (Create, Get, Touch, Destroy)
@@ -235,7 +235,7 @@ async function runPhase7eTests() {
 
   // Simulate server restart / singleton reset
   resetRepositories();
-  const refreshedStore = new SqliteSessionStore({ db: getDb(), ttl: 86400 });
+  const refreshedStore = new SessionStore({ db: getDb(), ttl: 86400 });
   const restoredSess = await storeGetAsync(refreshedStore, restartSid);
 
   assert(restoredSess !== null && restoredSess.preserved === true, 'Session persisted across server restart simulation');
@@ -244,7 +244,7 @@ async function runPhase7eTests() {
   // Test 7: Comprehensive Direct SQL Audit
   // ----------------------------------------------------
   console.log('\n--- 7. Comprehensive Direct SQL Audit ---');
-  const sessionStoreFile = path.join(__dirname, '../services/sqlite-session-store.js');
+  const sessionStoreFile = path.join(__dirname, '../services/session-store.js');
   const content = fs.readFileSync(sessionStoreFile, 'utf8');
   let directSqlViolations = 0;
 
@@ -252,12 +252,12 @@ async function runPhase7eTests() {
     const trimmed = line.trim();
     if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
     if (/\b(db\.prepare|db\.exec|db\.run|db\.get|db\.all|db\.transaction|prepare\(|exec\()\b/.test(line)) {
-      console.error(`  Violation in sqlite-session-store.js:${idx + 1} -> ${trimmed}`);
+      console.error(`  Violation in session-store.js:${idx + 1} -> ${trimmed}`);
       directSqlViolations++;
     }
   });
 
-  assert(directSqlViolations === 0, 'Runtime Direct SQL count in sqlite-session-store.js is exactly ZERO (0 violations)');
+  assert(directSqlViolations === 0, 'Runtime Direct SQL count in session-store.js is exactly ZERO (0 violations)');
 
   // ----------------------------------------------------
   // Test 8: Cleanup Test Records

@@ -1,10 +1,12 @@
 const router = require('express').Router();
-const { requireAuth, loginAdmin, ensureDefaultAdmin, setFlash } = require('../../middleware/auth');
+const { requireAuth, loginAdmin, setFlash } = require('../../middleware/auth');
 const csrfProtection = require('../../middleware/csrf');
 const { formatPrice, formatDate, formatDateTime, parsePagination, paginationInfo, statusLabel, statusColor, paymentLabel } = require('../../utils/helpers');
 
-// Ensure default admin exists
-ensureDefaultAdmin();
+// The default-admin bootstrap now runs from server.js bootstrapDatabase(),
+// awaited and ordered after the reference-data seed it depends on. Calling it
+// here at require time was a fire-and-forget async DB write that raced the
+// seed and failed silently on a fresh PostgreSQL database.
 
 const { getRepositories } = require('../../repositories');
 

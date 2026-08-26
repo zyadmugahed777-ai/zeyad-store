@@ -91,6 +91,39 @@ async function initPgDatabase() {
   } finally {
     client.release();
   }
+
+  await seedPgReferenceData();
+}
+
+/**
+ * Load db/postgres-seed.sql — the reference rows a fresh database cannot
+ * function without (currently the RBAC role catalogue).
+ *
+ * postgres-schema.sql is pure DDL and contains no INSERT at all, and
+ * db/seed.sql is only ever read by the SQLite path in config/database.js.
+ * That left `roles` empty on PostgreSQL, so ensureDefaultAdmin()'s hardcoded
+ * role_id = 1 violated the admin_users -> roles foreign key and a fresh
+ * deployment could never create its first admin.
+ *
+ * The seed is idempotent (ON CONFLICT DO NOTHING), so running it on every
+ * boot is safe and keeps an existing database converging on the expected
+ * reference data rather than silently drifting.
+ */
+async function seedPgReferenceData() {
+  const seedPath = path.join(__dirname, '..', 'db', 'postgres-seed.sql');
+  if (!fs.existsSync(seedPath)) {
+    console.warn('[PostgreSQL] Reference seed file missing, skipping: ' + seedPath);
+    return;
+  }
+
+  const sql = fs.readFileSync(seedPath, 'utf8');
+  const client = await getClient();
+  try {
+    await client.query(sql);
+    console.log('[PostgreSQL] Reference data (roles, permissions) seeded.');
+  } finally {
+    client.release();
+  }
 }
 
 /**
@@ -109,5 +142,6 @@ module.exports = {
   query,
   getClient,
   initPgDatabase,
+  seedPgReferenceData,
   closePgPool
 };

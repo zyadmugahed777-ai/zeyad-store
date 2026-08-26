@@ -72,15 +72,27 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// Initialize Database before session store
-initDatabase();
+// Initialize Database before session store.
+//
+// Under PostgreSQL the legacy SQLite file must NOT be opened at all: doing so
+// created a second, stale source of truth that nothing read but everything
+// paid for (better-sqlite3 load, file handles, WAL churn). The PostgreSQL
+// branch instead seeds reference data — see bootstrapDatabase() below, which
+// the startup sequence awaits before the first request can arrive.
+const DATABASE_TYPE = String(process.env.DATABASE_TYPE || '').toLowerCase();
+const USING_POSTGRES = DATABASE_TYPE === 'postgres' || DATABASE_TYPE === 'postgresql';
 
-// Persistent SQLite Session Store
-const SqliteSessionStore = require('./services/sqlite-session-store');
+if (!USING_POSTGRES) {
+  initDatabase();
+}
+
+// Persistent session store (backend-agnostic: it resolves whichever session
+// repository the adapter factory is configured for, PostgreSQL or SQLite).
+const SessionStore = require('./services/session-store');
 
 // Session
 app.use(session({
-  store: new SqliteSessionStore({ ttl: 86400 }),
+  store: new SessionStore({ ttl: 86400 }),
   secret: process.env.SESSION_SECRET || 'zfb-fallback-secret',
   resave: false,
   saveUninitialized: false,
@@ -190,8 +202,35 @@ app.use(errorHandler);
 // =============================================
 // START SERVER
 // =============================================
+/**
+ * Ordered, awaited database bootstrap.
+ *
+ * This used to be two unordered side effects: a synchronous initDatabase() at
+ * module scope, and a fire-and-forget ensureDefaultAdmin() executed at require
+ * time inside routes/admin/index.js. Neither was awaited, so on PostgreSQL the
+ * admin bootstrap raced the reference-data seed it depends on (roles must
+ * exist before admin_users.role_id can point at one) and failed silently on a
+ * fresh database. Sequencing them here makes the dependency explicit and lets
+ * a genuine failure surface instead of becoming an unhandled rejection.
+ */
+async function bootstrapDatabase() {
+  if (USING_POSTGRES) {
+    const { seedPgReferenceData } = require('./config/pg-database');
+    await seedPgReferenceData();
+  }
+
+  const { ensureDefaultAdmin } = require('./middleware/auth');
+  await ensureDefaultAdmin();
+}
+
 if (require.main === module) {
   app.listen(PORT, '0.0.0.0', async () => {
+    try {
+      await bootstrapDatabase();
+    } catch (err) {
+      console.error('[Startup] Database bootstrap failed:', err.message);
+    }
+
     console.log(`\n========================================`);
     console.log(`  Zeyad For Business Backend`);
     console.log(`  Port: ${PORT}`);
