@@ -1,4 +1,16 @@
 /**
+ * A `pg` driver error carries fields like code (SQLSTATE), severity, table,
+ * column, and constraint that plain application-thrown `new Error(...)`
+ * objects never have. Used to tell "an intentional, Arabic, user-facing
+ * business error" apart from "a raw database error whose .message can
+ * contain table/column/constraint names" -- the latter must never reach
+ * the client as-is.
+ */
+function isRawDatabaseError(err) {
+  return Boolean(err && (err.severity || err.table || err.constraint || (err.code && /^[0-9A-Z]{5}$/.test(err.code))));
+}
+
+/**
  * Global error handler middleware
  */
 function errorHandler(err, req, res, next) {
@@ -8,12 +20,13 @@ function errorHandler(err, req, res, next) {
   }
 
   const status = err.status || 500;
+  const safeMessage = isRawDatabaseError(err) ? 'حدث خطأ في الخادم، يرجى المحاولة لاحقاً' : (err.message || 'حدث خطأ في الخادم');
 
   // API error response
   if (req.path.startsWith('/api/')) {
     return res.status(status).json({
       success: false,
-      error: err.message || 'حدث خطأ في الخادم',
+      error: safeMessage,
       ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
     });
   }
@@ -43,15 +56,15 @@ function errorHandler(err, req, res, next) {
   if (req.originalUrl.startsWith('/admin') || req.path.startsWith('/admin')) {
     return res.status(status).render('admin/error', {
       title: 'خطأ في النظام',
-      message: err.message || 'حدث خطأ أثناء معالجة الطلب',
-      error: err.message,
+      message: safeMessage,
+      error: safeMessage,
       status,
       stack: process.env.NODE_ENV === 'development' ? (err.stack || '') : ''
     });
   }
 
   // Default
-  res.status(status).json({ success: false, error: err.message || 'حدث خطأ غير متوقع' });
+  res.status(status).json({ success: false, error: safeMessage });
 }
 
 module.exports = errorHandler;
