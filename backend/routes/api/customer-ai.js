@@ -1,5 +1,4 @@
 const router = require('express').Router();
-const { getDb } = require('../../config/database');
 const { runNajmAgent } = require('../../services/ai/agent');
 const { upload, processAndSaveImage } = require('../../services/ai/image-service');
 const { getFeaturedRecommendations } = require('../../services/ai/hybrid-search');

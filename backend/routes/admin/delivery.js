@@ -4,7 +4,6 @@
 
 const router = require('express').Router();
 const { deliveryService } = require('../../services/delivery-service');
-const { getDb } = require('../../config/database');
 
 // GET /admin/delivery - Delivery Dashboard & Policies List
 router.get('/', async (req, res) => {

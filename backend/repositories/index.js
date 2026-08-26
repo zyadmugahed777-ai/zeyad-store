@@ -12,34 +12,49 @@
  * - Zero impact on production when DATABASE_TYPE is unset or 'sqlite'.
  */
 
-const { getDb } = require('../config/database');
 const { SqliteTransactionManager } = require('./transaction-manager');
 
-// SQLite Repository Adapters
-const SqliteSettingsRepo = require('./sqlite/settings-repo');
-const SqliteCategoryRepo = require('./sqlite/category-repo');
-const SqliteDepartmentRepo = require('./sqlite/department-repo');
-const SqliteProductRepo = require('./sqlite/product-repo');
-const SqliteCustomerRepo = require('./sqlite/customer-repo');
-const SqliteOrderRepo = require('./sqlite/order-repo');
-const SqliteCartRepo = require('./sqlite/cart-repo');
-const SqliteCouponRepo = require('./sqlite/coupon-repo');
-const SqliteNotificationRepo = require('./sqlite/notification-repo');
-const SqliteCustomerRequestRepo = require('./sqlite/customer-request-repo');
-const SqliteCustomerReportRepo = require('./sqlite/customer-report-repo');
-const SqliteCmsRepo = require('./sqlite/cms-repo');
-const SqliteDeliveryRepo = require('./sqlite/delivery-repo');
-const SqliteAddressRepo = require('./sqlite/address-repo');
-const SqliteMediaRepo = require('./sqlite/media-repo');
-const SqliteAuthRepo = require('./sqlite/auth-repo');
-const SqliteAdminRepo = require('./sqlite/admin-repo');
-const SqliteAiRepo = require('./sqlite/ai-repo');
-const SqliteBranchRepo = require('./sqlite/branch-repo');
-const SqliteNewsletterRepo = require('./sqlite/newsletter-repo');
-const SqliteBannerRepo = require('./sqlite/banner-repo');
-const SqliteOfferRepo = require('./sqlite/offer-repo');
-const SqliteWishlistRepo = require('./sqlite/wishlist-repo');
-const SqliteSessionRepo = require('./sqlite/session-repo');
+// ---------------------------------------------------------------------------
+// Legacy SQLite adapter -- loaded lazily, on purpose.
+//
+// These 25 repositories plus config/database.js used to be required at module
+// scope, which pulled in the better-sqlite3 native driver on every boot even
+// when DATABASE_TYPE=postgres and not one of them would ever be constructed.
+// The PostgreSQL runtime now never loads the SQLite driver at all; requiring
+// this branch is what selecting the sqlite adapter means.
+// ---------------------------------------------------------------------------
+let sqliteModules = null;
+function loadSqliteModules() {
+  if (sqliteModules) return sqliteModules;
+  sqliteModules = {
+    getDb: require('../config/database').getDb,
+    SqliteSettingsRepo: require('./sqlite/settings-repo'),
+    SqliteCategoryRepo: require('./sqlite/category-repo'),
+    SqliteDepartmentRepo: require('./sqlite/department-repo'),
+    SqliteProductRepo: require('./sqlite/product-repo'),
+    SqliteCustomerRepo: require('./sqlite/customer-repo'),
+    SqliteOrderRepo: require('./sqlite/order-repo'),
+    SqliteCartRepo: require('./sqlite/cart-repo'),
+    SqliteCouponRepo: require('./sqlite/coupon-repo'),
+    SqliteNotificationRepo: require('./sqlite/notification-repo'),
+    SqliteCustomerRequestRepo: require('./sqlite/customer-request-repo'),
+    SqliteCustomerReportRepo: require('./sqlite/customer-report-repo'),
+    SqliteCmsRepo: require('./sqlite/cms-repo'),
+    SqliteDeliveryRepo: require('./sqlite/delivery-repo'),
+    SqliteAddressRepo: require('./sqlite/address-repo'),
+    SqliteMediaRepo: require('./sqlite/media-repo'),
+    SqliteAuthRepo: require('./sqlite/auth-repo'),
+    SqliteAdminRepo: require('./sqlite/admin-repo'),
+    SqliteAiRepo: require('./sqlite/ai-repo'),
+    SqliteBranchRepo: require('./sqlite/branch-repo'),
+    SqliteNewsletterRepo: require('./sqlite/newsletter-repo'),
+    SqliteBannerRepo: require('./sqlite/banner-repo'),
+    SqliteOfferRepo: require('./sqlite/offer-repo'),
+    SqliteWishlistRepo: require('./sqlite/wishlist-repo'),
+    SqliteSessionRepo: require('./sqlite/session-repo')
+  };
+  return sqliteModules;
+}
 
 let instance = null;
 let currentAdapterType = null;
@@ -72,6 +87,17 @@ function attachAliases(target) {
 }
 
 function createSqliteRepositories() {
+  const {
+    getDb,
+    SqliteSettingsRepo, SqliteCategoryRepo, SqliteDepartmentRepo, SqliteProductRepo,
+    SqliteCustomerRepo, SqliteOrderRepo, SqliteCartRepo, SqliteCouponRepo,
+    SqliteNotificationRepo, SqliteCustomerRequestRepo, SqliteCustomerReportRepo,
+    SqliteCmsRepo, SqliteDeliveryRepo, SqliteAddressRepo, SqliteMediaRepo,
+    SqliteAuthRepo, SqliteAdminRepo, SqliteAiRepo, SqliteBranchRepo,
+    SqliteNewsletterRepo, SqliteBannerRepo, SqliteOfferRepo, SqliteWishlistRepo,
+    SqliteSessionRepo
+  } = loadSqliteModules();
+
   const db = getDb();
   const tx = new SqliteTransactionManager(db);
 

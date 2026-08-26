@@ -1,4 +1,3 @@
-const { getDb } = require('../config/database');
 
 const rolePermissions = {
   'Super Admin': ['*'],

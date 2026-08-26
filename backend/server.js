@@ -6,7 +6,6 @@ const session = require('express-session');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const { initDatabase } = require('./config/database');
 const errorHandler = require('./middleware/error');
 
 const app = express();
@@ -83,6 +82,10 @@ const DATABASE_TYPE = String(process.env.DATABASE_TYPE || '').toLowerCase();
 const USING_POSTGRES = DATABASE_TYPE === 'postgres' || DATABASE_TYPE === 'postgresql';
 
 if (!USING_POSTGRES) {
+  // Required lazily: a top-level require here pulled the better-sqlite3 native
+  // driver into every boot, including PostgreSQL ones that never open a SQLite
+  // file. Under DATABASE_TYPE=postgres the module is now never loaded at all.
+  const { initDatabase } = require('./config/database');
   initDatabase();
 }
 

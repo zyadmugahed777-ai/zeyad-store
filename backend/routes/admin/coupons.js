@@ -4,7 +4,6 @@
  */
 
 const router = require('express').Router();
-const { getDb } = require('../../config/database');
 const { couponService, ALLOWED_COUPON_TYPES, ALLOWED_SCOPES } = require('../../services/coupon-service');
 const { parsePagination } = require('../../utils/helpers');
 const { setFlash } = require('../../middleware/auth');
