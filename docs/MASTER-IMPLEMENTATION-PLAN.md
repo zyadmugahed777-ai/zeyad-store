@@ -42,4 +42,6 @@ Executes the findings in `CRITICAL-FINDINGS.md` and the per-area audits (`BACKEN
 
 ## Status log
 
-- 2026-08-26 — Wave 0 safety checkpoint committed (`44ddb39`, branch `main`, main directory). Docs in this list written to disk (they existed only as planning-session output before this). Wave 1 starting next.
+- 2026-08-26 — Wave 0 safety checkpoint committed (`44ddb39`, branch `main`, main directory). Docs in this list written to disk (they existed only as planning-session output before this).
+- 2026-08-26 — Wave 1 complete (`521d0f0`): boolean allowlist extended to all 13 columns, NUMERIC type parsing registered, 11 count-precedence bugs fixed.
+- 2026-08-26 — Wave 2 complete (`af50f11`, `fdb9ea9`, `4ed35f9`, `23d38b7`, `c747a8e`): admin-AI permission gates fixed first per the ordering constraint, then the async contract across settings/currency/cart/delivery/calculator/coupon/categories services, `unhandledRejection` handling added, and an opportunistic sweep fixed several more `is_active`/`is_primary`/`editable`-style boolean bugs including a concrete root cause of the media "primary image" bug. See `docs/IMPLEMENTATION-TASKS.md` for full detail. Wave 3 (transactions & financial integrity) starting next — the `db.transaction()` arrow-function `this`-binding bug flagged in Waves 1 and 2 is its first task.
