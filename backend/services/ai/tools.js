@@ -1,0 +1,649 @@
+const fs = require('fs');
+const path = require('path');
+const { getRepositories } = require('../../repositories');
+const { hasAiPermission, writesEnabled } = require('./permissions');
+const { logAiActivity } = require('./activity');
+
+async function getStoreOverview() {
+  const repos = getRepositories();
+  return await repos.ai.tools.getStoreOverview();
+}
+
+async function getSalesSummary({ period = '30d' } = {}) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getSalesSummary({ period });
+}
+
+async function getTopProducts({ period = '30d', limit = 10 } = {}) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getTopProducts({ period, limit });
+}
+
+async function getProduct({ productId }) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getProductDetails(productId);
+}
+
+async function searchProducts({ query = '', limit = 20 } = {}) {
+  const repos = getRepositories();
+  return await repos.ai.tools.searchProducts({ query, limit });
+}
+
+async function getLowStockProducts({ limit = 50 } = {}) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getLowStockProducts({ limit });
+}
+
+async function getProductsWithoutImages({ limit = 100 } = {}) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getProductsWithoutImages({ limit });
+}
+
+async function getProductsWithoutPrices({ limit = 100 } = {}) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getProductsWithoutPrices({ limit });
+}
+
+async function getOrders({ status = '', period = '30d', limit = 30 } = {}) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getOrders({ status, period, limit });
+}
+
+async function getOrder({ orderId }) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getOrderDetails(orderId);
+}
+
+async function getCustomer({ customerId }) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getCustomerDetails(customerId);
+}
+
+async function getCategory({ categoryId }) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getCategoryDetails(categoryId);
+}
+
+async function getInventorySummary() {
+  const repos = getRepositories();
+  return await repos.ai.tools.getInventorySummary();
+}
+
+async function getRevenueSummary(args = {}) {
+  return await getSalesSummary(args);
+}
+
+async function getWebsiteStatistics() {
+  const repos = getRepositories();
+  return await repos.ai.tools.getWebsiteStatistics();
+}
+
+async function getSearchStatistics() {
+  const repos = getRepositories();
+  return await repos.ai.tools.getSearchStatistics();
+}
+
+function getErrorLogs() {
+  return {
+    available: false,
+    message: 'لا يوجد جدول مخصص لأخطاء الموقع أو أخطاء JavaScript في قاعدة البيانات الحالية.',
+    errors: []
+  };
+}
+
+async function getSeoStatus() {
+  const repos = getRepositories();
+  return await repos.ai.tools.getSeoStatus();
+}
+
+function getPagePerformance() {
+  return {
+    available: false,
+    message: 'لا توجد بيانات أداء حقيقية مجمعة من المتصفح أو الخادم حتى الآن.',
+    recommendation: 'يمكن إضافة جدول performance_events لاحقًا لتخزين LCP وCLS وطلبات API الفاشلة.'
+  };
+}
+
+async function getRecentActivity({ limit = 30 } = {}) {
+  const repos = getRepositories();
+  return await repos.ai.tools.getRecentActivity({ limit });
+}
+
+async function getSystemStatus() {
+  const repos = getRepositories();
+  const databaseOk = await repos.ai.tools.pingDatabase();
+  const dbPath = process.env.DB_PATH
+    ? path.resolve(__dirname, '..', '..', process.env.DB_PATH)
+    : path.join(__dirname, '..', '..', 'db', 'zeyad.db');
+  return {
+    api: 'ok',
+    database: databaseOk ? 'ok' : 'error',
+    databaseSizeBytes: fs.existsSync(dbPath) ? fs.statSync(dbPath).size : null,
+    serverTime: new Date().toISOString(),
+    uptimeSeconds: Math.round(process.uptime())
+  };
+}
+
+async function createOperationalTasks() {
+  const repos = getRepositories();
+  const overview = (await getStoreOverview()) || {};
+  const tasks = [];
+  if (overview.productsWithoutPrices > 0) {
+    tasks.push({ priority: 'high', title: `${overview.productsWithoutPrices} products have missing prices.`, description: 'راجع المنتجات التي لا تحتوي على سعر قبل عرضها للعملاء.', source_tool: 'get_products_without_prices', related_type: 'products' });
+  }
+  if (overview.pendingOrders > 0) {
+    tasks.push({ priority: 'high', title: `${overview.pendingOrders} pending orders need review.`, description: 'راجع الطلبات الجديدة وحدد الحالة المناسبة.', source_tool: 'get_orders', related_type: 'orders' });
+  }
+  if (overview.productsWithoutImages > 0) {
+    tasks.push({ priority: 'medium', title: `${overview.productsWithoutImages} products have no product images.`, description: 'أضف صورًا واضحة للمنتجات لرفع الثقة والتحويل.', source_tool: 'get_products_without_images', related_type: 'products' });
+  }
+
+  await repos.ai.createOperationalTasks(tasks);
+  return await getTasks();
+}
+
+async function getTasks() {
+  return await getRepositories().ai.getTasks();
+}
+
+async function updateTaskStatus({ taskId, status }) {
+  await getRepositories().ai.updateTaskStatus(taskId, status);
+  return await getTasks();
+}
+
+function requireReadPermission(permissionKey) {
+  if (!hasAiPermission(permissionKey)) {
+    const error = new Error('هذه الأداة غير مفعلة في صلاحيات الذكاء الاصطناعي.');
+    error.status = 403;
+    throw error;
+  }
+}
+
+function proposal(toolName, args, userId, conversationId, preview) {
+  if (!writesEnabled()) {
+    const error = new Error('إجراءات الكتابة معطلة. الذكاء الاصطناعي يعمل بوضع القراءة فقط.');
+    error.status = 403;
+    throw error;
+  }
+  const confirmationId = getRepositories().ai.createConfirmation(
+    conversationId || null,
+    userId || null,
+    toolName,
+    JSON.stringify(args || {})
+  );
+  logAiActivity({
+    userId,
+    action: 'Proposed write action',
+    toolName,
+    affectedType: preview.affectedType,
+    affectedId: preview.affectedId,
+    oldValue: preview.oldValue,
+    newValue: preview.newValue,
+    result: 'pending_confirmation',
+    confirmationStatus: 'pending'
+  });
+  return { confirmationId, ...preview };
+}
+
+function updateProductPrice(args, context = {}) {
+  requireReadPermission('edit_products');
+  const product = getProduct({ productId: args.productId });
+  if (!product) throw new Error('المنتج غير موجود.');
+  return proposal('update_product_price', args, context.userId, context.conversationId, {
+    action: 'update_product_price',
+    affectedType: 'product',
+    affectedId: product.id,
+    oldValue: { price: product.price },
+    newValue: { price: Number(args.price) },
+    consequences: 'سيظهر السعر الجديد للعملاء بعد التنفيذ.'
+  });
+}
+
+function updateProductStock(args, context = {}) {
+  requireReadPermission('edit_products');
+  const product = getProduct({ productId: args.productId });
+  if (!product) throw new Error('المنتج غير موجود.');
+  const allowed = ['in_stock', 'in-stock', 'limited', 'limited_stock', 'low_stock', 'out_of_stock', 'out-of-stock'];
+  if (!allowed.includes(String(args.stockStatus || ''))) throw new Error('حالة المخزون غير مدعومة.');
+  return proposal('update_product_stock', args, context.userId, context.conversationId, {
+    action: 'update_product_stock',
+    affectedType: 'product',
+    affectedId: product.id,
+    oldValue: { stock_status: product.stock_status },
+    newValue: { stock_status: args.stockStatus },
+    consequences: 'سيتم تغيير حالة توفر المنتج المعروضة للعميل.'
+  });
+}
+
+function updateProductDescription(args, context = {}) {
+  requireReadPermission('edit_products');
+  const product = getProduct({ productId: args.productId });
+  if (!product) throw new Error('المنتج غير موجود.');
+  return proposal('update_product_description', args, context.userId, context.conversationId, {
+    action: 'update_product_description',
+    affectedType: 'product',
+    affectedId: product.id,
+    oldValue: { description: product.description },
+    newValue: { description: String(args.description || '').slice(0, 500) },
+    consequences: 'سيتم تحديث وصف المنتج في صفحة المنتج.'
+  });
+}
+
+function updateCategory(args, context = {}) {
+  requireReadPermission('edit_products');
+  const category = getCategory({ categoryId: args.categoryId });
+  if (!category) throw new Error('التصنيف غير موجود.');
+  return proposal('update_category', args, context.userId, context.conversationId, {
+    action: 'update_category',
+    affectedType: 'category',
+    affectedId: category.id,
+    oldValue: { name_ar: category.name_ar, description_ar: category.description_ar, is_active: category.is_active },
+    newValue: {
+      name_ar: args.name_ar || category.name_ar,
+      description_ar: args.description_ar ?? category.description_ar,
+      is_active: args.is_active ?? category.is_active
+    },
+    consequences: 'سيتم تعديل بيانات التصنيف التي تظهر في المتجر.'
+  });
+}
+
+function createDiscount(args, context = {}) {
+  requireReadPermission('modify_store_settings');
+  if (!args.title_ar) throw new Error('عنوان العرض مطلوب.');
+  return proposal('create_discount', args, context.userId, context.conversationId, {
+    action: 'create_discount',
+    affectedType: 'offer',
+    affectedId: 'new',
+    oldValue: null,
+    newValue: {
+      title_ar: args.title_ar,
+      discount_type: args.discount_type || 'percentage',
+      discount_value: Number(args.discount_value || 0),
+      status: args.status || 'draft'
+    },
+    consequences: 'سيتم إنشاء عرض جديد، ويمكن إبقاؤه كمسودة أو تفعيله حسب الحالة.'
+  });
+}
+
+function updateDiscount(args, context = {}) {
+  requireReadPermission('modify_store_settings');
+  const repos = getRepositories();
+  const offer = repos.offers.findById(args.offerId);
+  if (!offer) throw new Error('العرض غير موجود.');
+  return proposal('update_discount', args, context.userId, context.conversationId, {
+    action: 'update_discount',
+    affectedType: 'offer',
+    affectedId: offer.id,
+    oldValue: { title_ar: offer.title_ar, discount_value: offer.discount_value, status: offer.status, is_active: offer.is_active },
+    newValue: args,
+    consequences: 'سيتم تعديل إعدادات العرض وقد يؤثر ذلك على الأسعار أو الحملات.'
+  });
+}
+
+function updateStoreSetting(args, context = {}) {
+  requireReadPermission('modify_store_settings');
+  const repos = getRepositories();
+  const setting = repos.settings.findByKey(args.key);
+  if (!setting) throw new Error('إعداد المتجر غير موجود.');
+  const protectedKeys = new Set(['ai_api_key', 'ai_provider']);
+  if (protectedKeys.has(String(args.key))) throw new Error('هذا الإعداد حساس ولا يتم تعديله من أدوات المتجر العامة.');
+  return proposal('update_store_setting', args, context.userId, context.conversationId, {
+    action: 'update_store_setting',
+    affectedType: 'setting',
+    affectedId: args.key,
+    oldValue: { value: setting.value },
+    newValue: { value: args.value },
+    consequences: 'سيتم تغيير إعداد عام في المتجر.'
+  });
+}
+
+function createProduct(args, context = {}) {
+  requireReadPermission('create_products');
+  if (!args.title) throw new Error('اسم المنتج مطلوب.');
+  return proposal('create_product', args, context.userId, context.conversationId, {
+    action: 'create_product',
+    affectedType: 'product',
+    affectedId: 'new',
+    oldValue: null,
+    newValue: {
+      title: args.title,
+      price: Number(args.price || 0),
+      category_id: args.category_id || null,
+      is_active: args.is_active ? 1 : 0
+    },
+    consequences: 'سيتم إنشاء منتج جديد بدون صور، لذلك يفضل مراجعته قبل النشر.'
+  });
+}
+
+function deleteProduct(args, context = {}) {
+  requireReadPermission('delete_products');
+  const product = getProduct({ productId: args.productId });
+  if (!product) throw new Error('المنتج غير موجود.');
+  return proposal('delete_product', args, context.userId, context.conversationId, {
+    action: 'delete_product',
+    affectedType: 'product',
+    affectedId: product.id,
+    oldValue: { product_id: product.product_id, title: product.title, price: product.price },
+    newValue: null,
+    consequences: 'إجراء خطير: سيتم حذف المنتج وصوره ومواصفاته المرتبطة من قاعدة البيانات.'
+  });
+}
+
+function publishContent(args, context = {}) {
+  requireReadPermission('modify_store_settings');
+  const repos = getRepositories();
+  const page = repos.cms.findPageBySlug(args.pageId) || repos.cms.findPageById(args.pageId);
+  if (!page) throw new Error('الصفحة غير موجودة.');
+  return proposal('publish_content', args, context.userId, context.conversationId, {
+    action: 'publish_content',
+    affectedType: 'cms_page',
+    affectedId: page.id,
+    oldValue: { is_active: page.is_active },
+    newValue: { is_active: 1 },
+    consequences: 'سيتم جعل الصفحة نشطة في نظام إدارة المحتوى.'
+  });
+}
+
+function updateOrderStatus(args, context = {}) {
+  requireReadPermission('edit_orders');
+  const order = getOrder({ orderId: args.orderId });
+  if (!order) throw new Error('الطلب غير موجود.');
+  return proposal('update_order_status', args, context.userId, context.conversationId, {
+    action: 'update_order_status',
+    affectedType: 'order',
+    affectedId: order.id,
+    oldValue: { status: order.status },
+    newValue: { status: args.status },
+    consequences: 'سيتم تغيير حالة الطلب في لوحة الإدارة.'
+  });
+}
+
+function executeConfirmedAction(confirmationId, userId) {
+  if (!writesEnabled()) {
+    const error = new Error('إجراءات الكتابة معطلة. الذكاء الاصطناعي يعمل بوضع القراءة فقط.');
+    error.status = 403;
+    throw error;
+  }
+  const repos = getRepositories();
+  const confirmation = repos.ai.getPendingConfirmation(confirmationId);
+  if (!confirmation) {
+    const error = new Error('طلب التأكيد غير موجود أو تم التعامل معه مسبقًا.');
+    error.status = 404;
+    throw error;
+  }
+  const payload = JSON.parse(confirmation.payload || '{}');
+  let oldValue = null;
+  let newValue = null;
+  let affectedType = null;
+  let affectedId = null;
+
+  if (confirmation.tool_name === 'update_product_price') {
+    if (!hasAiPermission('edit_products')) {
+      const error = new Error('صلاحية تعديل المنتجات معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const product = getProduct({ productId: payload.productId });
+    oldValue = { price: product.price };
+    newValue = { price: Number(payload.price) };
+    affectedType = 'product';
+    affectedId = product.id;
+    repos.ai.tools.updateProductPriceDirect(product.id, Number(payload.price));
+  } else if (confirmation.tool_name === 'update_product_stock') {
+    if (!hasAiPermission('edit_products')) {
+      const error = new Error('صلاحية تعديل المنتجات معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const product = getProduct({ productId: payload.productId });
+    oldValue = { stock_status: product.stock_status };
+    newValue = { stock_status: payload.stockStatus };
+    affectedType = 'product';
+    affectedId = product.id;
+    repos.ai.tools.updateProductStockDirect(product.id, payload.stockStatus);
+  } else if (confirmation.tool_name === 'update_product_description') {
+    if (!hasAiPermission('edit_products')) {
+      const error = new Error('صلاحية تعديل المنتجات معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const product = getProduct({ productId: payload.productId });
+    oldValue = { description: product.description };
+    newValue = { description: String(payload.description || '') };
+    affectedType = 'product';
+    affectedId = product.id;
+    repos.ai.tools.updateProductDescriptionDirect(product.id, String(payload.description || ''));
+  } else if (confirmation.tool_name === 'update_category') {
+    if (!hasAiPermission('edit_products')) {
+      const error = new Error('صلاحية تعديل المنتجات معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const category = getCategory({ categoryId: payload.categoryId });
+    oldValue = { name_ar: category.name_ar, description_ar: category.description_ar, is_active: category.is_active };
+    newValue = {
+      name_ar: payload.name_ar || category.name_ar,
+      description_ar: payload.description_ar ?? category.description_ar,
+      is_active: payload.is_active === undefined ? category.is_active : Number(Boolean(payload.is_active))
+    };
+    affectedType = 'category';
+    affectedId = category.id;
+    repos.ai.tools.updateCategoryDirect(category.id, newValue.name_ar, newValue.description_ar, newValue.is_active);
+  } else if (confirmation.tool_name === 'create_discount') {
+    if (!hasAiPermission('modify_store_settings')) {
+      const error = new Error('صلاحية تعديل إعدادات المتجر معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const offer = {
+      title_ar: String(payload.title_ar || '').trim(),
+      title_en: String(payload.title_en || '').trim(),
+      description: String(payload.description || '').trim(),
+      discount_type: payload.discount_type || 'percentage',
+      discount_value: Number(payload.discount_value || 0),
+      min_order: payload.min_order ? Number(payload.min_order) : null,
+      start_date: payload.start_date || null,
+      end_date: payload.end_date || null,
+      applicable_categories: payload.applicable_categories || '',
+      applicable_products: payload.applicable_products || '',
+      is_active: payload.status === 'active' || payload.is_active ? 1 : 0
+    };
+    const result = repos.ai.tools.createDiscountDirect(offer);
+    oldValue = null;
+    newValue = offer;
+    affectedType = 'offer';
+    affectedId = result.lastInsertRowid;
+  } else if (confirmation.tool_name === 'update_discount') {
+    if (!hasAiPermission('modify_store_settings')) {
+      const error = new Error('صلاحية تعديل إعدادات المتجر معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const offer = repos.offers.findById(payload.offerId);
+    oldValue = { title_ar: offer.title_ar, discount_value: offer.discount_value, status: offer.status, is_active: offer.is_active };
+    newValue = {
+      title_ar: payload.title_ar || offer.title_ar,
+      description: payload.description ?? offer.description,
+      discount_value: payload.discount_value === undefined ? offer.discount_value : Number(payload.discount_value),
+      is_active: payload.is_active === undefined ? offer.is_active : Number(Boolean(payload.is_active))
+    };
+    affectedType = 'offer';
+    affectedId = offer.id;
+    repos.ai.tools.updateDiscountDirect(offer.id, newValue.title_ar, newValue.description, newValue.discount_value, newValue.is_active);
+  } else if (confirmation.tool_name === 'update_store_setting') {
+    if (!hasAiPermission('modify_store_settings')) {
+      const error = new Error('صلاحية تعديل إعدادات المتجر معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const setting = repos.settings.findByKey(payload.key);
+    oldValue = { value: setting.value };
+    newValue = { value: String(payload.value || '') };
+    affectedType = 'setting';
+    affectedId = payload.key;
+    repos.settings.upsert(payload.key, newValue.value);
+  } else if (confirmation.tool_name === 'create_product') {
+    if (!hasAiPermission('create_products')) {
+      const error = new Error('صلاحية إنشاء المنتجات معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const product = {
+      product_id: payload.product_id || `AI-${Date.now()}`,
+      category_id: payload.category_id || null,
+      title: String(payload.title || '').trim(),
+      description: String(payload.description || '').trim(),
+      price: Number(payload.price || 0),
+      old_price: payload.old_price ? Number(payload.old_price) : null,
+      sku: payload.sku || '',
+      brand: payload.brand || '',
+      origin: payload.origin || '',
+      warranty: payload.warranty || '',
+      shipping: payload.shipping || '',
+      delivery_time: payload.delivery_time || '',
+      stock_status: payload.stock_status || 'in_stock',
+      is_active: payload.is_active ? 1 : 0
+    };
+    const result = repos.ai.tools.createProductDirect(product);
+    oldValue = null;
+    newValue = product;
+    affectedType = 'product';
+    affectedId = result.lastInsertRowid;
+  } else if (confirmation.tool_name === 'delete_product') {
+    if (!hasAiPermission('delete_products')) {
+      const error = new Error('صلاحية حذف المنتجات معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const product = getProduct({ productId: payload.productId });
+    oldValue = { product_id: product.product_id, title: product.title, price: product.price };
+    newValue = null;
+    affectedType = 'product';
+    affectedId = product.id;
+    repos.ai.tools.deleteProductDirect(product.id);
+  } else if (confirmation.tool_name === 'publish_content') {
+    if (!hasAiPermission('modify_store_settings')) {
+      const error = new Error('صلاحية تعديل إعدادات المتجر معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const page = repos.cms.findPageBySlug(payload.pageId) || repos.cms.findPageById(payload.pageId);
+    oldValue = { is_active: page.is_active };
+    newValue = { is_active: 1 };
+    affectedType = 'cms_page';
+    affectedId = page.id;
+    repos.ai.tools.publishContentDirect(page.id);
+  } else if (confirmation.tool_name === 'update_order_status') {
+    if (!hasAiPermission('edit_orders')) {
+      const error = new Error('صلاحية تعديل الطلبات معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const order = getOrder({ orderId: payload.orderId });
+    oldValue = { status: order.status };
+    newValue = { status: payload.status };
+    affectedType = 'order';
+    affectedId = order.id;
+    repos.ai.tools.updateOrderStatusDirect(order.id, payload.status);
+  } else {
+    throw new Error('الأداة غير مدعومة للتنفيذ.');
+  }
+
+  repos.ai.confirmAction(confirmationId);
+
+  logAiActivity({
+    userId,
+    action: 'Confirmed write action',
+    toolName: confirmation.tool_name,
+    affectedType,
+    affectedId,
+    oldValue,
+    newValue,
+    result: 'success',
+    confirmationStatus: 'confirmed'
+  });
+
+  return { success: true, toolName: confirmation.tool_name, affectedType, affectedId, oldValue, newValue };
+}
+
+const registry = {
+  get_store_overview: { permission: 'view_analytics', operation: 'read', handler: getStoreOverview },
+  get_sales_summary: { permission: 'view_analytics', operation: 'read', handler: getSalesSummary },
+  get_top_products: { permission: 'view_analytics', operation: 'read', handler: getTopProducts },
+  get_product: { permission: 'view_products', operation: 'read', handler: getProduct },
+  search_products: { permission: 'view_products', operation: 'read', handler: searchProducts },
+  get_low_stock_products: { permission: 'view_products', operation: 'read', handler: getLowStockProducts },
+  get_products_without_images: { permission: 'view_products', operation: 'read', handler: getProductsWithoutImages },
+  get_products_without_prices: { permission: 'view_products', operation: 'read', handler: getProductsWithoutPrices },
+  get_orders: { permission: 'view_orders', operation: 'read', handler: getOrders },
+  get_order: { permission: 'view_orders', operation: 'read', handler: getOrder },
+  get_customer: { permission: 'view_customers', operation: 'read', handler: getCustomer },
+  get_category: { permission: 'view_products', operation: 'read', handler: getCategory },
+  get_inventory_summary: { permission: 'view_products', operation: 'read', handler: getInventorySummary },
+  get_revenue_summary: { permission: 'view_analytics', operation: 'read', handler: getRevenueSummary },
+  get_website_statistics: { permission: 'view_analytics', operation: 'read', handler: getWebsiteStatistics },
+  get_search_statistics: { permission: 'view_analytics', operation: 'read', handler: getSearchStatistics },
+  get_error_logs: { permission: 'view_system_health', operation: 'read', handler: getErrorLogs },
+  get_seo_status: { permission: 'view_analytics', operation: 'read', handler: getSeoStatus },
+  get_page_performance: { permission: 'view_system_health', operation: 'read', handler: getPagePerformance },
+  get_recent_activity: { permission: 'view_analytics', operation: 'read', handler: getRecentActivity },
+  get_system_status: { permission: 'view_system_health', operation: 'read', handler: getSystemStatus },
+  update_product_price: { permission: 'edit_products', operation: 'write', handler: updateProductPrice },
+  update_product_stock: { permission: 'edit_products', operation: 'write', handler: updateProductStock },
+  update_product_description: { permission: 'edit_products', operation: 'write', handler: updateProductDescription },
+  update_category: { permission: 'edit_products', operation: 'write', handler: updateCategory },
+  create_discount: { permission: 'modify_store_settings', operation: 'write', handler: createDiscount },
+  update_discount: { permission: 'modify_store_settings', operation: 'write', handler: updateDiscount },
+  update_store_setting: { permission: 'modify_store_settings', operation: 'write', handler: updateStoreSetting },
+  create_product: { permission: 'create_products', operation: 'write', handler: createProduct },
+  delete_product: { permission: 'delete_products', operation: 'write', handler: deleteProduct },
+  publish_content: { permission: 'modify_store_settings', operation: 'write', handler: publishContent },
+  update_order_status: { permission: 'edit_orders', operation: 'write', handler: updateOrderStatus }
+};
+
+async function runTool(toolName, args = {}, context = {}) {
+  const tool = registry[toolName];
+  if (!tool) {
+    const error = new Error('الأداة المطلوبة غير معتمدة.');
+    error.status = 400;
+    throw error;
+  }
+  if (!(await hasAiPermission(tool.permission))) {
+    const error = new Error('ليست لديك صلاحية تشغيل هذه الأداة.');
+    error.status = 403;
+    throw error;
+  }
+  const result = await tool.handler(args, context);
+  try {
+    await getRepositories().ai.logToolRun({
+      conversationId: context.conversationId || null,
+      userId: context.userId || null,
+      toolName,
+      operationType: tool.operation,
+      arguments: args,
+      resultSummary: result,
+      status: 'success'
+    });
+  } catch (_) {}
+  return result;
+}
+
+module.exports = {
+  registry,
+  runTool,
+  getStoreOverview,
+  getSalesSummary,
+  getTopProducts,
+  getInventorySummary,
+  getWebsiteStatistics,
+  getSearchStatistics,
+  getErrorLogs,
+  getSeoStatus,
+  getPagePerformance,
+  getRecentActivity,
+  getSystemStatus,
+  createOperationalTasks,
+  getTasks,
+  updateTaskStatus,
+  executeConfirmedAction
+};

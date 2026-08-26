@@ -1,0 +1,95 @@
+/**
+ * Zeyad For Business — PostgreSQL Connection & Pool Manager
+ * 
+ * Manages PostgreSQL connection pool for Shadow & Target database.
+ * Completely isolated from SQLite connection pool.
+ */
+
+const { Pool } = require('pg');
+const fs = require('fs');
+const path = require('path');
+
+let pool = null;
+
+function getPgConfig() {
+  return {
+    host: process.env.PG_SHADOW_HOST || process.env.PG_HOST || '127.0.0.1',
+    port: parseInt(process.env.PG_SHADOW_PORT || process.env.PG_PORT || '5433', 10),
+    user: process.env.PG_SHADOW_USER || process.env.PG_USER || 'zfb_shadow_user',
+    password: process.env.PG_SHADOW_PASSWORD || process.env.PG_PASSWORD || '',
+    database: process.env.PG_SHADOW_DATABASE || process.env.PG_DATABASE || 'zeyad_shadow',
+    max: parseInt(process.env.PG_POOL_MAX || '20', 10),
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000,
+  };
+}
+
+function getPgPool() {
+  if (!pool || pool.ended) {
+    const config = getPgConfig();
+    pool = new Pool(config);
+
+    pool.on('error', (err) => {
+      console.error('[PostgreSQL Pool Error]: Unexpected client error', err);
+    });
+  }
+  return pool;
+}
+
+/**
+ * Execute a parameterized query
+ * @param {string} text 
+ * @param {Array} params 
+ * @returns {Promise<import('pg').QueryResult>}
+ */
+async function query(text, params = []) {
+  const p = getPgPool();
+  return p.query(text, params);
+}
+
+/**
+ * Acquire a client for transaction management
+ * @returns {Promise<import('pg').PoolClient>}
+ */
+async function getClient() {
+  const p = getPgPool();
+  return p.connect();
+}
+
+/**
+ * Initialize PostgreSQL Schema from postgres-schema.sql
+ */
+async function initPgDatabase() {
+  const schemaPath = path.join(__dirname, '..', 'db', 'postgres-schema.sql');
+  if (!fs.existsSync(schemaPath)) {
+    throw new Error(`PostgreSQL schema file not found at: ${schemaPath}`);
+  }
+
+  const sql = fs.readFileSync(schemaPath, 'utf8');
+  const client = await getClient();
+  try {
+    await client.query(sql);
+    console.log('[PostgreSQL] Canonical schema initialized successfully.');
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Drain and close the connection pool
+ */
+async function closePgPool() {
+  if (pool) {
+    await pool.end();
+    pool = null;
+  }
+}
+
+module.exports = {
+  getPgPool,
+  getPgConfig,
+  query,
+  getClient,
+  initPgDatabase,
+  closePgPool
+};

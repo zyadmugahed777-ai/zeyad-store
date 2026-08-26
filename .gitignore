@@ -1,0 +1,6 @@
+node_modules/
+.env
+backend/db/backups/
+backend/db/pg_shadow_data/
+*.log
+.DS_Store

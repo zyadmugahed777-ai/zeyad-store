@@ -1,0 +1,185 @@
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
+
+const express = require('express');
+const session = require('express-session');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const { initDatabase } = require('./config/database');
+const errorHandler = require('./middleware/error');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// =============================================
+// MIDDLEWARE
+// =============================================
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(cors());
+app.use(morgan('dev'));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Static files
+const visualCmsMiddleware = require('./middleware/visual-cms');
+app.use(visualCmsMiddleware);
+
+// Redirect legacy AI assistant to Najm AI
+app.get(['/ai-assistant.html', '/ai-assistant'], (req, res) => {
+  res.redirect(301, '/najm.html');
+});
+
+// Clean Product Detail Page Routing
+app.get(['/product/:id', '/products/:id', '/p/:id'], (req, res) => {
+  res.redirect(301, `/product.html?id=${encodeURIComponent(req.params.id)}`);
+});
+
+app.use(express.static(path.join(__dirname, '..'), { extensions: ['html'] }));
+
+app.use('/admin-assets', express.static(path.join(__dirname, 'public', 'admin')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// View engine
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+
+// Initialize Database before session store
+initDatabase();
+
+// Persistent SQLite Session Store
+const SqliteSessionStore = require('./services/sqlite-session-store');
+
+// Session
+app.use(session({
+  store: new SqliteSessionStore({ ttl: 86400 }),
+  secret: process.env.SESSION_SECRET || 'zfb-fallback-secret',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production'
+  }
+}));
+
+// Make session data available in EJS views
+app.use((req, res, next) => {
+  res.locals.admin = req.session.admin || null;
+  res.locals.flash = req.session.flash || null;
+  delete req.session.flash;
+  next();
+});
+
+// =============================================
+// API ROUTES (Public - No auth required)
+// =============================================
+app.use('/api/products', require('./routes/api/products'));
+app.use('/api/categories', require('./routes/api/categories'));
+app.use('/api/orders', require('./routes/api/orders'));
+app.use('/api/appointments', require('./routes/api/appointments'));
+app.use('/api/consultations', require('./routes/api/consultations'));
+app.use('/api/designs', require('./routes/api/designs'));
+app.use('/api/quotes', require('./routes/api/quotes'));
+app.use('/api/contact', require('./routes/api/contact'));
+app.use('/api/newsletter', require('./routes/api/newsletter'));
+app.use('/api/branches', require('./routes/api/branches'));
+app.use('/api/offers', require('./routes/api/offers'));
+app.use('/api/banners', require('./routes/api/banners'));
+app.use('/api/media', require('./routes/api/media'));
+app.use('/api/cart', require('./routes/api/cart'));
+app.use('/api/wishlist', require('./routes/api/wishlist'));
+app.use('/api/settings', require('./routes/api/settings'));
+app.use('/api/auth', require('./routes/api/auth'));
+app.use('/api/notifications', require('./routes/api/notifications'));
+app.use('/api/customer-reports', require('./routes/api/customer-reports'));
+app.use('/api/ai', require('./routes/api/customer-ai'));
+app.use('/api/admin/ai', require('./routes/api/admin-ai'));
+app.use('/api/delivery', require('./routes/api/delivery'));
+app.use('/api/addresses', require('./routes/api/addresses'));
+app.use('/api/geocoding', require('./routes/api/geocoding'));
+app.use('/api', require('./routes/api/legacy'));
+
+// =============================================
+// SEO: Dynamic Sitemap & Robots.txt
+// =============================================
+const { generateSitemapXml, generateRobotsTxt } = require('./utils/sitemap-generator');
+
+app.get('/sitemap.xml', async (req, res) => {
+  try {
+    const result = await generateSitemapXml();
+    res.set('Content-Type', 'application/xml; charset=utf-8');
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.send(result.xml);
+  } catch (err) {
+    console.error('[Sitemap] Generation error:', err.message);
+    res.status(500).send('Sitemap generation failed');
+  }
+});
+
+app.get('/robots.txt', (req, res) => {
+  try {
+    const content = generateRobotsTxt();
+    res.set('Content-Type', 'text/plain; charset=utf-8');
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(content);
+  } catch (err) {
+    console.error('[Robots] Generation error:', err.message);
+    res.status(500).send('Robots.txt generation failed');
+  }
+});
+
+// =============================================
+// HEALTH CHECK
+// =============================================
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), version: '1.0.0' });
+});
+
+// =============================================
+// ADMIN ROUTES (Auth required)
+// =============================================
+app.use('/admin', require('./routes/admin/index'));
+
+// 404 Handler for HTML pages
+app.use((req, res) => {
+  res.status(404).sendFile(path.join(__dirname, '..', '404.html'));
+});
+
+// Error Handler Middleware
+app.use(errorHandler);
+
+// =============================================
+// START SERVER
+// =============================================
+if (require.main === module) {
+  app.listen(PORT, '0.0.0.0', async () => {
+    console.log(`\n========================================`);
+    console.log(`  Zeyad For Business Backend`);
+    console.log(`  Port: ${PORT}`);
+    console.log(`  Bound to: 0.0.0.0 (Network Accessible)`);
+    console.log(`  Mode: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`  Admin: http://localhost:${PORT}/admin`);
+    console.log(`  API:   http://localhost:${PORT}/api/health`);
+    console.log(`========================================\n`);
+
+    // Startup SEO Validation: Generate sitemap and validate no legacy domain
+    try {
+      const result = await generateSitemapXml();
+      generateRobotsTxt();
+      const FORBIDDEN = ['zeyad', 'for', 'business.com'].join('-');
+      if (result.xml.includes(FORBIDDEN)) {
+        console.error(`\n[SEO ERROR] sitemap.xml contains forbidden legacy domain: ${FORBIDDEN}`);
+        console.error(`[SEO ERROR] Sitemap is NOT valid for Google Search Console!\n`);
+      } else {
+        console.log(`[SEO OK] sitemap.xml generated: ${result.totalUrls} URLs (${result.productCount} products)`);
+        console.log(`[SEO OK] All URLs use: ${result.siteUrl}`);
+      }
+    } catch (seoErr) {
+      console.error('[SEO ERROR] Startup sitemap validation failed:', seoErr.message);
+    }
+  });
+}
+
+module.exports = app;
+

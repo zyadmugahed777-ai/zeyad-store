@@ -1,0 +1,1853 @@
+{
+  "tableCounts": {
+    "addresses": 0,
+    "admin_users": 1,
+    "ai_action_audits": 107,
+    "ai_action_confirmations": 0,
+    "ai_activity_logs": 8,
+    "ai_analytics_events": 64,
+    "ai_conversations": 8,
+    "ai_customer_conversations": 14,
+    "ai_customer_messages": 129,
+    "ai_customer_requests": 24,
+    "ai_memory": 0,
+    "ai_messages": 16,
+    "ai_najm_instructions": 8,
+    "ai_najm_settings": 1,
+    "ai_order_drafts": 18,
+    "ai_permissions": 14,
+    "ai_provider_settings": 1,
+    "ai_system_instructions": 8,
+    "ai_tasks": 9,
+    "ai_tool_runs": 78,
+    "appointments": 3,
+    "audit_logs": 149,
+    "banners": 1,
+    "branches": 2,
+    "cart_items": 96,
+    "carts": 136,
+    "categories": 43,
+    "cms_elements": 30,
+    "cms_pages": 43,
+    "cms_published": 30,
+    "cms_revisions": 60,
+    "consultations": 0,
+    "contact_messages": 9,
+    "content_blocks": 11,
+    "coupons": 27,
+    "customer_reports": 21,
+    "customer_requests": 31,
+    "customers": 29,
+    "delivery_policies": 7,
+    "delivery_provinces": 22,
+    "departments": 7,
+    "design_requests": 0,
+    "guest_sessions": 143,
+    "media": 0,
+    "media_folders": 0,
+    "newsletter": 0,
+    "notification_channels": 0,
+    "notifications": 67,
+    "offers": 0,
+    "order_items": 55,
+    "orders": 33,
+    "page_sections": 4,
+    "pages": 1,
+    "payments": 16,
+    "product_colors": 995,
+    "product_documents": 0,
+    "product_faq": 1205,
+    "product_images": 1578,
+    "product_specs": 1212,
+    "product_tags": 0,
+    "products": 435,
+    "quote_requests": 3,
+    "related_products": 0,
+    "role_permissions": 33,
+    "roles": 5,
+    "sessions": 0,
+    "settings": 35,
+    "subcategories": 0,
+    "theme_content": 30,
+    "theme_content_revisions": 0,
+    "theme_settings": 3,
+    "wishlist_items": 16,
+    "wishlists": 27
+  },
+  "financials": {
+    "orders": {
+      "order_count": 33,
+      "sum_subtotal": 138537,
+      "sum_total": 138881,
+      "sum_discount": 256,
+      "sum_shipping": 600,
+      "sum_installation": 0,
+      "sum_subtotal_sar": 4305,
+      "sum_total_sar": 4149
+    },
+    "payments": {
+      "payment_count": 16,
+      "sum_amount": 128551
+    }
+  },
+  "settings": {
+    "ai_api_key": {
+      "value": "",
+      "type": "password",
+      "group": "ai"
+    },
+    "ai_provider": {
+      "value": "",
+      "type": "string",
+      "group": "ai"
+    },
+    "analytics_head": {
+      "value": "",
+      "type": "text",
+      "group": "analytics"
+    },
+    "contact_address": {
+      "value": "",
+      "type": "string",
+      "group": "contact"
+    },
+    "contact_email": {
+      "value": "",
+      "type": "string",
+      "group": "contact"
+    },
+    "contact_phone": {
+      "value": "+967775010726",
+      "type": "string",
+      "group": "general"
+    },
+    "contact_whatsapp": {
+      "value": "",
+      "type": "string",
+      "group": "contact"
+    },
+    "currency": {
+      "value": "SAR",
+      "type": "string",
+      "group": "general"
+    },
+    "currency_symbol": {
+      "value": "ر.س",
+      "type": "string",
+      "group": "general"
+    },
+    "default_currency": {
+      "value": "SAR",
+      "type": "string",
+      "group": "commerce"
+    },
+    "default_delivery_fee": {
+      "value": "0",
+      "type": "number",
+      "group": "delivery"
+    },
+    "delivery_cities": {
+      "value": "[\"صنعاء\",\"عدن\",\"تعز\",\"الحديدة\",\"إب\",\"ذمار\",\"المكلا\",\"سيئون\"]",
+      "type": "json",
+      "group": "delivery"
+    },
+    "enabled_languages": {
+      "value": "ar,en",
+      "type": "string",
+      "group": "localization"
+    },
+    "exchange_rate": {
+      "value": "140",
+      "type": "number",
+      "group": "commerce"
+    },
+    "exchange_rate_sar_yer": {
+      "value": "140",
+      "type": "number",
+      "group": "commerce"
+    },
+    "express_delivery_fee": {
+      "value": "500",
+      "type": "number",
+      "group": "delivery"
+    },
+    "free_delivery_min": {
+      "value": "50000",
+      "type": "number",
+      "group": "delivery"
+    },
+    "google_maps_url": {
+      "value": "",
+      "type": "string",
+      "group": "contact"
+    },
+    "order_statuses": {
+      "value": "[{\"id\":\"pending\",\"label\":\"في الانتظار\",\"color\":\"#f59e0b\"},{\"id\":\"confirmed\",\"label\":\"تم التأكيد\",\"color\":\"#3b82f6\"},{\"id\":\"processing\",\"label\":\"قيد التجهيز\",\"color\":\"#8b5cf6\"},{\"id\":\"shipped\",\"label\":\"تم الشحن\",\"color\":\"#06b6d4\"},{\"id\":\"delivered\",\"label\":\"تم التوصيل\",\"color\":\"#10b981\"},{\"id\":\"cancelled\",\"label\":\"ملغي\",\"color\":\"#ef4444\"}]",
+      "type": "json",
+      "group": "orders"
+    },
+    "payment_methods": {
+      "value": "[{\"id\":\"kuraimi\",\"label\":\"كريمي\",\"active\":true},{\"id\":\"jaib\",\"label\":\"جيب\",\"active\":true},{\"id\":\"jawali\",\"label\":\"جوالي\",\"active\":true},{\"id\":\"floosk\",\"label\":\"فلوسك\",\"active\":true},{\"id\":\"one-cash\",\"label\":\"ون كاش\",\"active\":true},{\"id\":\"bank-transfer\",\"label\":\"حوالة بنكية\",\"active\":true},{\"id\":\"money-transfer\",\"label\":\"حوالة مالية\",\"active\":true},{\"id\":\"cash-on-delivery\",\"label\":\"الدفع عند الاستلام\",\"active\":true},{\"id\":\"gold\",\"label\":\"ذهب\",\"active\":true},{\"id\":\"direct-transfer\",\"label\":\"تحويل مباشر\",\"active\":true}]",
+      "type": "json",
+      "group": "payment"
+    },
+    "seo_description": {
+      "value": "",
+      "type": "text",
+      "group": "seo"
+    },
+    "seo_title": {
+      "value": "",
+      "type": "string",
+      "group": "seo"
+    },
+    "shipping_methods": {
+      "value": "Sana'a Delivery,Governorates Shipping,Pickup",
+      "type": "text",
+      "group": "shipping"
+    },
+    "site_favicon": {
+      "value": "",
+      "type": "string",
+      "group": "branding"
+    },
+    "site_logo": {
+      "value": "",
+      "type": "string",
+      "group": "branding"
+    },
+    "site_name": {
+      "value": "زياد للتجارة - المقر الرئيسي",
+      "type": "string",
+      "group": "general"
+    },
+    "social_facebook": {
+      "value": "",
+      "type": "string",
+      "group": "social"
+    },
+    "social_instagram": {
+      "value": "",
+      "type": "string",
+      "group": "social"
+    },
+    "social_tiktok": {
+      "value": "",
+      "type": "string",
+      "group": "social"
+    },
+    "store_name_ar": {
+      "value": "زياد للتجارة - المقر الرئيسي",
+      "type": "string",
+      "group": "general"
+    },
+    "store_name_en": {
+      "value": "زياد للتجارة - المقر الرئيسي",
+      "type": "string",
+      "group": "general"
+    },
+    "support_email": {
+      "value": "",
+      "type": "string",
+      "group": "contact"
+    },
+    "support_phone": {
+      "value": "+967775010726",
+      "type": "string",
+      "group": "general"
+    },
+    "theme_config": {
+      "value": "{}",
+      "type": "json",
+      "group": "theme"
+    },
+    "whatsapp_number": {
+      "value": "",
+      "type": "string",
+      "group": "contact"
+    }
+  },
+  "categories": [
+    {
+      "id": 1,
+      "name_ar": "أجهزة كهربائية",
+      "slug": "appliances",
+      "parent_id": null,
+      "department_id": 1,
+      "is_active": 1,
+      "sort_order": 1
+    },
+    {
+      "id": 2,
+      "name_ar": "أثاث",
+      "slug": "furniture",
+      "parent_id": null,
+      "department_id": 5,
+      "is_active": 1,
+      "sort_order": 2
+    },
+    {
+      "id": 3,
+      "name_ar": "غرف نوم",
+      "slug": "bedrooms",
+      "parent_id": null,
+      "department_id": 2,
+      "is_active": 1,
+      "sort_order": 3
+    },
+    {
+      "id": 4,
+      "name_ar": "مجالس",
+      "slug": "majalis",
+      "parent_id": null,
+      "department_id": 3,
+      "is_active": 1,
+      "sort_order": 4
+    },
+    {
+      "id": 5,
+      "name_ar": "مطابخ",
+      "slug": "kitchens",
+      "parent_id": null,
+      "department_id": 4,
+      "is_active": 1,
+      "sort_order": 5
+    },
+    {
+      "id": 6,
+      "name_ar": "طاقة شمسية",
+      "slug": "solar",
+      "parent_id": null,
+      "department_id": 6,
+      "is_active": 1,
+      "sort_order": 6
+    },
+    {
+      "id": 7,
+      "name_ar": "غرف أطفال",
+      "slug": "kids-rooms",
+      "parent_id": null,
+      "department_id": 2,
+      "is_active": 1,
+      "sort_order": 7
+    },
+    {
+      "id": 8,
+      "name_ar": "عام",
+      "slug": "general",
+      "parent_id": null,
+      "department_id": 5,
+      "is_active": 1,
+      "sort_order": 8
+    },
+    {
+      "id": 9,
+      "name_ar": "ثلاجات",
+      "slug": "ثلاجات",
+      "parent_id": null,
+      "department_id": 1,
+      "is_active": 1,
+      "sort_order": 1
+    },
+    {
+      "id": 10,
+      "name_ar": "غسالات",
+      "slug": "غسالات",
+      "parent_id": null,
+      "department_id": 1,
+      "is_active": 1,
+      "sort_order": 2
+    },
+    {
+      "id": 11,
+      "name_ar": "شاشات",
+      "slug": "شاشات",
+      "parent_id": null,
+      "department_id": 1,
+      "is_active": 1,
+      "sort_order": 3
+    },
+    {
+      "id": 12,
+      "name_ar": "مكيفات",
+      "slug": "مكيفات",
+      "parent_id": null,
+      "department_id": 1,
+      "is_active": 1,
+      "sort_order": 4
+    },
+    {
+      "id": 13,
+      "name_ar": "أفران",
+      "slug": "أفران",
+      "parent_id": null,
+      "department_id": 1,
+      "is_active": 1,
+      "sort_order": 5
+    },
+    {
+      "id": 14,
+      "name_ar": "ميكرويف",
+      "slug": "ميكرويف",
+      "parent_id": null,
+      "department_id": 1,
+      "is_active": 1,
+      "sort_order": 6
+    },
+    {
+      "id": 15,
+      "name_ar": "بوتاجازات",
+      "slug": "بوتاجازات",
+      "parent_id": null,
+      "department_id": 1,
+      "is_active": 1,
+      "sort_order": 7
+    },
+    {
+      "id": 16,
+      "name_ar": "خلاطات",
+      "slug": "خلاطات",
+      "parent_id": null,
+      "department_id": 1,
+      "is_active": 1,
+      "sort_order": 8
+    },
+    {
+      "id": 17,
+      "name_ar": "غرف ماليزي",
+      "slug": "غرف-ماليزي",
+      "parent_id": null,
+      "department_id": 2,
+      "is_active": 1,
+      "sort_order": 1
+    },
+    {
+      "id": 18,
+      "name_ar": "غرف سويدي",
+      "slug": "غرف-سويدي",
+      "parent_id": null,
+      "department_id": 2,
+      "is_active": 1,
+      "sort_order": 2
+    },
+    {
+      "id": 19,
+      "name_ar": "غرف ملكي",
+      "slug": "غرف-ملكي",
+      "parent_id": null,
+      "department_id": 2,
+      "is_active": 1,
+      "sort_order": 3
+    },
+    {
+      "id": 20,
+      "name_ar": "غرف مودرن",
+      "slug": "غرف-مودرن",
+      "parent_id": null,
+      "department_id": 2,
+      "is_active": 1,
+      "sort_order": 4
+    },
+    {
+      "id": 21,
+      "name_ar": "غرف أطفال",
+      "slug": "غرف-أطفال",
+      "parent_id": null,
+      "department_id": 2,
+      "is_active": 1,
+      "sort_order": 5
+    },
+    {
+      "id": 22,
+      "name_ar": "دواليب",
+      "slug": "دواليب",
+      "parent_id": null,
+      "department_id": 2,
+      "is_active": 1,
+      "sort_order": 6
+    },
+    {
+      "id": 23,
+      "name_ar": "تسريحات",
+      "slug": "تسريحات",
+      "parent_id": null,
+      "department_id": 2,
+      "is_active": 1,
+      "sort_order": 7
+    },
+    {
+      "id": 24,
+      "name_ar": "مجالس ملكية",
+      "slug": "مجالس-ملكية",
+      "parent_id": null,
+      "department_id": 3,
+      "is_active": 1,
+      "sort_order": 1
+    },
+    {
+      "id": 25,
+      "name_ar": "مجالس شعبية",
+      "slug": "مجالس-شعبية",
+      "parent_id": null,
+      "department_id": 3,
+      "is_active": 1,
+      "sort_order": 2
+    },
+    {
+      "id": 26,
+      "name_ar": "كنب زاوية",
+      "slug": "كنب-زاوية",
+      "parent_id": null,
+      "department_id": 3,
+      "is_active": 1,
+      "sort_order": 3
+    },
+    {
+      "id": 27,
+      "name_ar": "طاولات مجالس",
+      "slug": "طاولات-مجالس",
+      "parent_id": null,
+      "department_id": 3,
+      "is_active": 1,
+      "sort_order": 4
+    },
+    {
+      "id": 28,
+      "name_ar": "اكسسوارات مجالس",
+      "slug": "اكسسوارات-مجالس",
+      "parent_id": null,
+      "department_id": 3,
+      "is_active": 1,
+      "sort_order": 5
+    },
+    {
+      "id": 29,
+      "name_ar": "مطابخ المنيوم",
+      "slug": "مطابخ-المنيوم",
+      "parent_id": null,
+      "department_id": 4,
+      "is_active": 1,
+      "sort_order": 1
+    },
+    {
+      "id": 30,
+      "name_ar": "مطابخ خشب",
+      "slug": "مطابخ-خشب",
+      "parent_id": null,
+      "department_id": 4,
+      "is_active": 1,
+      "sort_order": 2
+    },
+    {
+      "id": 31,
+      "name_ar": "مطابخ مودرن",
+      "slug": "مطابخ-مودرن",
+      "parent_id": null,
+      "department_id": 4,
+      "is_active": 1,
+      "sort_order": 3
+    },
+    {
+      "id": 32,
+      "name_ar": "اكسسوارات مطابخ",
+      "slug": "اكسسوارات-مطابخ",
+      "parent_id": null,
+      "department_id": 4,
+      "is_active": 1,
+      "sort_order": 4
+    },
+    {
+      "id": 33,
+      "name_ar": "طاولات طعام",
+      "slug": "طاولات-طعام",
+      "parent_id": null,
+      "department_id": 4,
+      "is_active": 1,
+      "sort_order": 5
+    },
+    {
+      "id": 34,
+      "name_ar": "أطقم كنب",
+      "slug": "أطقم-كنب",
+      "parent_id": null,
+      "department_id": 5,
+      "is_active": 1,
+      "sort_order": 1
+    },
+    {
+      "id": 35,
+      "name_ar": "طاولات تلفزيون",
+      "slug": "طاولات-تلفزيون",
+      "parent_id": null,
+      "department_id": 5,
+      "is_active": 1,
+      "sort_order": 2
+    },
+    {
+      "id": 36,
+      "name_ar": "مكاتب دراسة",
+      "slug": "مكاتب-دراسة",
+      "parent_id": null,
+      "department_id": 5,
+      "is_active": 1,
+      "sort_order": 3
+    },
+    {
+      "id": 37,
+      "name_ar": "كراسي استرخاء",
+      "slug": "كراسي-استرخاء",
+      "parent_id": null,
+      "department_id": 5,
+      "is_active": 1,
+      "sort_order": 4
+    },
+    {
+      "id": 38,
+      "name_ar": "أثاث خارجي",
+      "slug": "أثاث-خارجي",
+      "parent_id": null,
+      "department_id": 5,
+      "is_active": 1,
+      "sort_order": 5
+    },
+    {
+      "id": 39,
+      "name_ar": "ألواح شمسية",
+      "slug": "ألواح-شمسية",
+      "parent_id": null,
+      "department_id": 6,
+      "is_active": 1,
+      "sort_order": 1
+    },
+    {
+      "id": 40,
+      "name_ar": "بطاريات جل",
+      "slug": "بطاريات-جل",
+      "parent_id": null,
+      "department_id": 6,
+      "is_active": 1,
+      "sort_order": 2
+    },
+    {
+      "id": 41,
+      "name_ar": "بطاريات ليثيوم",
+      "slug": "بطاريات-ليثيوم",
+      "parent_id": null,
+      "department_id": 6,
+      "is_active": 1,
+      "sort_order": 3
+    },
+    {
+      "id": 42,
+      "name_ar": "محولات (انفرتر)",
+      "slug": "محولات-(انفرتر)",
+      "parent_id": null,
+      "department_id": 6,
+      "is_active": 1,
+      "sort_order": 4
+    },
+    {
+      "id": 43,
+      "name_ar": "منظمات شحن",
+      "slug": "منظمات-شحن",
+      "parent_id": null,
+      "department_id": 6,
+      "is_active": 1,
+      "sort_order": 5
+    }
+  ],
+  "departments": [
+    {
+      "id": 1,
+      "name_ar": "الأجهزة المنزلية",
+      "slug": "home-appliances",
+      "is_active": 1,
+      "sort_order": 1
+    },
+    {
+      "id": 2,
+      "name_ar": "غرف النوم",
+      "slug": "bedrooms",
+      "is_active": 1,
+      "sort_order": 2
+    },
+    {
+      "id": 3,
+      "name_ar": "المجالس",
+      "slug": "living-rooms",
+      "is_active": 1,
+      "sort_order": 3
+    },
+    {
+      "id": 4,
+      "name_ar": "المطابخ",
+      "slug": "kitchens",
+      "is_active": 1,
+      "sort_order": 4
+    },
+    {
+      "id": 5,
+      "name_ar": "الأثاث",
+      "slug": "furniture",
+      "is_active": 1,
+      "sort_order": 5
+    },
+    {
+      "id": 6,
+      "name_ar": "الطاقة الشمسية",
+      "slug": "solar-energy",
+      "is_active": 1,
+      "sort_order": 6
+    },
+    {
+      "id": 19,
+      "name_ar": "العروض",
+      "slug": "offers",
+      "is_active": 1,
+      "sort_order": 99
+    }
+  ],
+  "sampleProducts": [
+    {
+      "id": 1,
+      "product_id": "gen-0001",
+      "title": "سجادة فاخرة منسوجة يدوياً",
+      "shape": {
+        "id": {
+          "type": "number",
+          "isNull": false
+        },
+        "product_id": {
+          "type": "string",
+          "isNull": false
+        },
+        "category_id": {
+          "type": "number",
+          "isNull": false
+        },
+        "title": {
+          "type": "string",
+          "isNull": false
+        },
+        "description": {
+          "type": "string",
+          "isNull": false
+        },
+        "price": {
+          "type": "number",
+          "isNull": false
+        },
+        "old_price": {
+          "type": "number",
+          "isNull": false
+        },
+        "sku": {
+          "type": "string",
+          "isNull": false
+        },
+        "brand": {
+          "type": "string",
+          "isNull": false
+        },
+        "origin": {
+          "type": "string",
+          "isNull": false
+        },
+        "warranty": {
+          "type": "string",
+          "isNull": false
+        },
+        "shipping": {
+          "type": "string",
+          "isNull": false
+        },
+        "delivery_time": {
+          "type": "string",
+          "isNull": false
+        },
+        "installation": {
+          "type": "string",
+          "isNull": false
+        },
+        "weight": {
+          "type": "string",
+          "isNull": false
+        },
+        "video": {
+          "type": "string",
+          "isNull": false
+        },
+        "rating": {
+          "type": "number",
+          "isNull": false
+        },
+        "reviews_count": {
+          "type": "number",
+          "isNull": false
+        },
+        "is_new": {
+          "type": "number",
+          "isNull": false
+        },
+        "is_best_seller": {
+          "type": "number",
+          "isNull": false
+        },
+        "is_active": {
+          "type": "number",
+          "isNull": false
+        },
+        "stock_status": {
+          "type": "string",
+          "isNull": false
+        },
+        "sort_order": {
+          "type": "number",
+          "isNull": false
+        },
+        "created_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "updated_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "barcode": {
+          "type": "string",
+          "isNull": false
+        },
+        "short_description": {
+          "type": "string",
+          "isNull": false
+        },
+        "tags": {
+          "type": "string",
+          "isNull": false
+        },
+        "keywords": {
+          "type": "object",
+          "isNull": true
+        },
+        "department_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "pdf_file": {
+          "type": "object",
+          "isNull": true
+        },
+        "specifications": {
+          "type": "object",
+          "isNull": true
+        },
+        "related_products": {
+          "type": "object",
+          "isNull": true
+        },
+        "subcategory_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "seo_title": {
+          "type": "object",
+          "isNull": true
+        },
+        "seo_description": {
+          "type": "object",
+          "isNull": true
+        },
+        "seo_keywords": {
+          "type": "object",
+          "isNull": true
+        },
+        "is_archived": {
+          "type": "number",
+          "isNull": false
+        },
+        "stock_quantity": {
+          "type": "number",
+          "isNull": false
+        },
+        "low_stock_threshold": {
+          "type": "number",
+          "isNull": false
+        },
+        "warranty_months": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_percentage": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_amount": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_start": {
+          "type": "object",
+          "isNull": true
+        },
+        "discount_end": {
+          "type": "object",
+          "isNull": true
+        },
+        "colors": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_policy_type": {
+          "type": "string",
+          "isNull": false
+        },
+        "delivery_fixed_fee_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "requires_installation": {
+          "type": "number",
+          "isNull": false
+        },
+        "installation_fee_sar": {
+          "type": "number",
+          "isNull": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "product_id": "gen-0002",
+      "title": "وحدة إضاءة أرضية معدنية",
+      "shape": {
+        "id": {
+          "type": "number",
+          "isNull": false
+        },
+        "product_id": {
+          "type": "string",
+          "isNull": false
+        },
+        "category_id": {
+          "type": "number",
+          "isNull": false
+        },
+        "title": {
+          "type": "string",
+          "isNull": false
+        },
+        "description": {
+          "type": "string",
+          "isNull": false
+        },
+        "price": {
+          "type": "number",
+          "isNull": false
+        },
+        "old_price": {
+          "type": "number",
+          "isNull": false
+        },
+        "sku": {
+          "type": "string",
+          "isNull": false
+        },
+        "brand": {
+          "type": "string",
+          "isNull": false
+        },
+        "origin": {
+          "type": "string",
+          "isNull": false
+        },
+        "warranty": {
+          "type": "string",
+          "isNull": false
+        },
+        "shipping": {
+          "type": "string",
+          "isNull": false
+        },
+        "delivery_time": {
+          "type": "string",
+          "isNull": false
+        },
+        "installation": {
+          "type": "string",
+          "isNull": false
+        },
+        "weight": {
+          "type": "string",
+          "isNull": false
+        },
+        "video": {
+          "type": "string",
+          "isNull": false
+        },
+        "rating": {
+          "type": "number",
+          "isNull": false
+        },
+        "reviews_count": {
+          "type": "number",
+          "isNull": false
+        },
+        "is_new": {
+          "type": "number",
+          "isNull": false
+        },
+        "is_best_seller": {
+          "type": "number",
+          "isNull": false
+        },
+        "is_active": {
+          "type": "number",
+          "isNull": false
+        },
+        "stock_status": {
+          "type": "string",
+          "isNull": false
+        },
+        "sort_order": {
+          "type": "number",
+          "isNull": false
+        },
+        "created_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "updated_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "barcode": {
+          "type": "object",
+          "isNull": true
+        },
+        "short_description": {
+          "type": "object",
+          "isNull": true
+        },
+        "tags": {
+          "type": "object",
+          "isNull": true
+        },
+        "keywords": {
+          "type": "object",
+          "isNull": true
+        },
+        "department_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "pdf_file": {
+          "type": "object",
+          "isNull": true
+        },
+        "specifications": {
+          "type": "object",
+          "isNull": true
+        },
+        "related_products": {
+          "type": "object",
+          "isNull": true
+        },
+        "subcategory_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "seo_title": {
+          "type": "object",
+          "isNull": true
+        },
+        "seo_description": {
+          "type": "object",
+          "isNull": true
+        },
+        "seo_keywords": {
+          "type": "object",
+          "isNull": true
+        },
+        "is_archived": {
+          "type": "number",
+          "isNull": false
+        },
+        "stock_quantity": {
+          "type": "number",
+          "isNull": false
+        },
+        "low_stock_threshold": {
+          "type": "number",
+          "isNull": false
+        },
+        "warranty_months": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_percentage": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_amount": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_start": {
+          "type": "object",
+          "isNull": true
+        },
+        "discount_end": {
+          "type": "object",
+          "isNull": true
+        },
+        "colors": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_policy_type": {
+          "type": "string",
+          "isNull": false
+        },
+        "delivery_fixed_fee_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "requires_installation": {
+          "type": "number",
+          "isNull": false
+        },
+        "installation_fee_sar": {
+          "type": "number",
+          "isNull": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "product_id": "gen-0003",
+      "title": "طاولة قهوة خشبية بلمسات رخامية",
+      "shape": {
+        "id": {
+          "type": "number",
+          "isNull": false
+        },
+        "product_id": {
+          "type": "string",
+          "isNull": false
+        },
+        "category_id": {
+          "type": "number",
+          "isNull": false
+        },
+        "title": {
+          "type": "string",
+          "isNull": false
+        },
+        "description": {
+          "type": "string",
+          "isNull": false
+        },
+        "price": {
+          "type": "number",
+          "isNull": false
+        },
+        "old_price": {
+          "type": "number",
+          "isNull": false
+        },
+        "sku": {
+          "type": "string",
+          "isNull": false
+        },
+        "brand": {
+          "type": "string",
+          "isNull": false
+        },
+        "origin": {
+          "type": "string",
+          "isNull": false
+        },
+        "warranty": {
+          "type": "string",
+          "isNull": false
+        },
+        "shipping": {
+          "type": "string",
+          "isNull": false
+        },
+        "delivery_time": {
+          "type": "string",
+          "isNull": false
+        },
+        "installation": {
+          "type": "string",
+          "isNull": false
+        },
+        "weight": {
+          "type": "string",
+          "isNull": false
+        },
+        "video": {
+          "type": "string",
+          "isNull": false
+        },
+        "rating": {
+          "type": "number",
+          "isNull": false
+        },
+        "reviews_count": {
+          "type": "number",
+          "isNull": false
+        },
+        "is_new": {
+          "type": "number",
+          "isNull": false
+        },
+        "is_best_seller": {
+          "type": "number",
+          "isNull": false
+        },
+        "is_active": {
+          "type": "number",
+          "isNull": false
+        },
+        "stock_status": {
+          "type": "string",
+          "isNull": false
+        },
+        "sort_order": {
+          "type": "number",
+          "isNull": false
+        },
+        "created_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "updated_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "barcode": {
+          "type": "object",
+          "isNull": true
+        },
+        "short_description": {
+          "type": "object",
+          "isNull": true
+        },
+        "tags": {
+          "type": "object",
+          "isNull": true
+        },
+        "keywords": {
+          "type": "object",
+          "isNull": true
+        },
+        "department_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "pdf_file": {
+          "type": "object",
+          "isNull": true
+        },
+        "specifications": {
+          "type": "object",
+          "isNull": true
+        },
+        "related_products": {
+          "type": "object",
+          "isNull": true
+        },
+        "subcategory_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "seo_title": {
+          "type": "object",
+          "isNull": true
+        },
+        "seo_description": {
+          "type": "object",
+          "isNull": true
+        },
+        "seo_keywords": {
+          "type": "object",
+          "isNull": true
+        },
+        "is_archived": {
+          "type": "number",
+          "isNull": false
+        },
+        "stock_quantity": {
+          "type": "number",
+          "isNull": false
+        },
+        "low_stock_threshold": {
+          "type": "number",
+          "isNull": false
+        },
+        "warranty_months": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_percentage": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_amount": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_start": {
+          "type": "object",
+          "isNull": true
+        },
+        "discount_end": {
+          "type": "object",
+          "isNull": true
+        },
+        "colors": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_policy_type": {
+          "type": "string",
+          "isNull": false
+        },
+        "delivery_fixed_fee_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "requires_installation": {
+          "type": "number",
+          "isNull": false
+        },
+        "installation_fee_sar": {
+          "type": "number",
+          "isNull": false
+        }
+      }
+    }
+  ],
+  "sampleOrders": [
+    {
+      "id": 2,
+      "order_id": "ZFB-2026-000001",
+      "status": "pending",
+      "total": 11596,
+      "shape": {
+        "id": {
+          "type": "number",
+          "isNull": false
+        },
+        "order_id": {
+          "type": "string",
+          "isNull": false
+        },
+        "customer_id": {
+          "type": "number",
+          "isNull": false
+        },
+        "status": {
+          "type": "string",
+          "isNull": false
+        },
+        "subtotal": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount": {
+          "type": "number",
+          "isNull": false
+        },
+        "shipping_fee": {
+          "type": "number",
+          "isNull": false
+        },
+        "total": {
+          "type": "number",
+          "isNull": false
+        },
+        "payment_method": {
+          "type": "string",
+          "isNull": false
+        },
+        "payment_method_label": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_method": {
+          "type": "string",
+          "isNull": false
+        },
+        "city": {
+          "type": "string",
+          "isNull": false
+        },
+        "district": {
+          "type": "string",
+          "isNull": false
+        },
+        "address_detail": {
+          "type": "string",
+          "isNull": false
+        },
+        "notes": {
+          "type": "string",
+          "isNull": false
+        },
+        "whatsapp_message": {
+          "type": "string",
+          "isNull": false
+        },
+        "currency": {
+          "type": "string",
+          "isNull": false
+        },
+        "created_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "updated_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "exchange_rate": {
+          "type": "number",
+          "isNull": false
+        },
+        "subtotal_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "total_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "shipping_fee_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "coupon_code": {
+          "type": "object",
+          "isNull": true
+        },
+        "coupon_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "free_shipping": {
+          "type": "number",
+          "isNull": false
+        },
+        "delivery_pricing_type": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_estimate_text": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_zone": {
+          "type": "object",
+          "isNull": true
+        },
+        "installation_fee_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "installation_fee": {
+          "type": "number",
+          "isNull": false
+        },
+        "installation_status": {
+          "type": "string",
+          "isNull": false
+        },
+        "address_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "formatted_address": {
+          "type": "object",
+          "isNull": true
+        },
+        "province": {
+          "type": "object",
+          "isNull": true
+        },
+        "latitude": {
+          "type": "object",
+          "isNull": true
+        },
+        "longitude": {
+          "type": "object",
+          "isNull": true
+        }
+      }
+    },
+    {
+      "id": 3,
+      "order_id": "ZFB-2026-000002",
+      "status": "pending",
+      "total": 407,
+      "shape": {
+        "id": {
+          "type": "number",
+          "isNull": false
+        },
+        "order_id": {
+          "type": "string",
+          "isNull": false
+        },
+        "customer_id": {
+          "type": "number",
+          "isNull": false
+        },
+        "status": {
+          "type": "string",
+          "isNull": false
+        },
+        "subtotal": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount": {
+          "type": "number",
+          "isNull": false
+        },
+        "shipping_fee": {
+          "type": "number",
+          "isNull": false
+        },
+        "total": {
+          "type": "number",
+          "isNull": false
+        },
+        "payment_method": {
+          "type": "string",
+          "isNull": false
+        },
+        "payment_method_label": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_method": {
+          "type": "string",
+          "isNull": false
+        },
+        "city": {
+          "type": "string",
+          "isNull": false
+        },
+        "district": {
+          "type": "string",
+          "isNull": false
+        },
+        "address_detail": {
+          "type": "string",
+          "isNull": false
+        },
+        "notes": {
+          "type": "string",
+          "isNull": false
+        },
+        "whatsapp_message": {
+          "type": "string",
+          "isNull": false
+        },
+        "currency": {
+          "type": "string",
+          "isNull": false
+        },
+        "created_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "updated_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "exchange_rate": {
+          "type": "number",
+          "isNull": false
+        },
+        "subtotal_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "total_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "shipping_fee_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "coupon_code": {
+          "type": "object",
+          "isNull": true
+        },
+        "coupon_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "free_shipping": {
+          "type": "number",
+          "isNull": false
+        },
+        "delivery_pricing_type": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_estimate_text": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_zone": {
+          "type": "object",
+          "isNull": true
+        },
+        "installation_fee_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "installation_fee": {
+          "type": "number",
+          "isNull": false
+        },
+        "installation_status": {
+          "type": "string",
+          "isNull": false
+        },
+        "address_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "formatted_address": {
+          "type": "object",
+          "isNull": true
+        },
+        "province": {
+          "type": "object",
+          "isNull": true
+        },
+        "latitude": {
+          "type": "object",
+          "isNull": true
+        },
+        "longitude": {
+          "type": "object",
+          "isNull": true
+        }
+      }
+    },
+    {
+      "id": 4,
+      "order_id": "ZFB-2026-000003",
+      "status": "delivered",
+      "total": 1864,
+      "shape": {
+        "id": {
+          "type": "number",
+          "isNull": false
+        },
+        "order_id": {
+          "type": "string",
+          "isNull": false
+        },
+        "customer_id": {
+          "type": "number",
+          "isNull": false
+        },
+        "status": {
+          "type": "string",
+          "isNull": false
+        },
+        "subtotal": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount": {
+          "type": "number",
+          "isNull": false
+        },
+        "shipping_fee": {
+          "type": "number",
+          "isNull": false
+        },
+        "total": {
+          "type": "number",
+          "isNull": false
+        },
+        "payment_method": {
+          "type": "string",
+          "isNull": false
+        },
+        "payment_method_label": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_method": {
+          "type": "string",
+          "isNull": false
+        },
+        "city": {
+          "type": "string",
+          "isNull": false
+        },
+        "district": {
+          "type": "string",
+          "isNull": false
+        },
+        "address_detail": {
+          "type": "string",
+          "isNull": false
+        },
+        "notes": {
+          "type": "string",
+          "isNull": false
+        },
+        "whatsapp_message": {
+          "type": "string",
+          "isNull": false
+        },
+        "currency": {
+          "type": "string",
+          "isNull": false
+        },
+        "created_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "updated_at": {
+          "type": "string",
+          "isNull": false
+        },
+        "exchange_rate": {
+          "type": "number",
+          "isNull": false
+        },
+        "subtotal_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "total_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "discount_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "shipping_fee_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "coupon_code": {
+          "type": "object",
+          "isNull": true
+        },
+        "coupon_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "free_shipping": {
+          "type": "number",
+          "isNull": false
+        },
+        "delivery_pricing_type": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_estimate_text": {
+          "type": "object",
+          "isNull": true
+        },
+        "delivery_zone": {
+          "type": "object",
+          "isNull": true
+        },
+        "installation_fee_sar": {
+          "type": "number",
+          "isNull": false
+        },
+        "installation_fee": {
+          "type": "number",
+          "isNull": false
+        },
+        "installation_status": {
+          "type": "string",
+          "isNull": false
+        },
+        "address_id": {
+          "type": "object",
+          "isNull": true
+        },
+        "formatted_address": {
+          "type": "object",
+          "isNull": true
+        },
+        "province": {
+          "type": "object",
+          "isNull": true
+        },
+        "latitude": {
+          "type": "object",
+          "isNull": true
+        },
+        "longitude": {
+          "type": "object",
+          "isNull": true
+        }
+      }
+    }
+  ],
+  "couponStats": {
+    "total": 27,
+    "active": 26,
+    "inactive": 1
+  },
+  "indexCount": 133,
+  "foreignKeyViolations": 0,
+  "roles": [
+    {
+      "id": 1,
+      "name": "Super Admin",
+      "description": "صلاحيات كاملة للتحكم بالموقع"
+    },
+    {
+      "id": 2,
+      "name": "Admin",
+      "description": "مدير النظام"
+    },
+    {
+      "id": 3,
+      "name": "Editor",
+      "description": "محرر محتوى"
+    },
+    {
+      "id": 4,
+      "name": "Sales",
+      "description": "المبيعات"
+    },
+    {
+      "id": 5,
+      "name": "Support",
+      "description": "الدعم الفني"
+    }
+  ],
+  "permissionCount": 33,
+  "capturedAt": "2026-08-25T00:20:48.030Z",
+  "nodeVersion": "v22.16.0",
+  "sqliteVersion": "3.49.2"
+}
