@@ -37,12 +37,12 @@ class AddressService {
   /**
    * Get addresses for customer or guest session
    */
-  getAddresses({ customerId = null, guestId = null }) {
+  async getAddresses({ customerId = null, guestId = null }) {
     if (customerId) {
-      return this.repo.findByCustomer(customerId);
+      return await this.repo.findByCustomer(customerId);
     }
     if (guestId) {
-      return this.repo.findByGuest(guestId);
+      return await this.repo.findByGuest(guestId);
     }
     return [];
   }
@@ -50,8 +50,8 @@ class AddressService {
   /**
    * Get single address by ID with security boundary check
    */
-  getAddressById(id, { customerId = null, guestId = null } = {}) {
-    const address = this.repo.findById(id);
+  async getAddressById(id, { customerId = null, guestId = null } = {}) {
+    const address = await this.repo.findById(id);
     if (!address) return null;
 
     // Security check: if customerId or guestId provided, verify ownership
@@ -67,7 +67,7 @@ class AddressService {
   /**
    * Create new address
    */
-  createAddress(data, { customerId = null, guestId = null } = {}) {
+  async createAddress(data, { customerId = null, guestId = null } = {}) {
     const effectiveCustomerId = customerId !== null ? customerId : (data.customerId || null);
     const effectiveGuestId = guestId !== null ? guestId : (data.guestId || null);
 
@@ -99,14 +99,16 @@ class AddressService {
       formattedAddress = [...new Set(parts)].join(' - ');
     }
 
-    let createdId;
-    this.tx.run(() => {
+    const createdId = await this.tx.run(async (client) => {
+      const { getRepositories: getRepos } = require('../repositories');
+      const txRepos = getRepos(null, client);
+
       // If marked default, unset other defaults
       if (isDefault) {
-        this.repo.clearDefaults(effectiveCustomerId, effectiveGuestId);
+        await txRepos.addresses.clearDefaults(effectiveCustomerId, effectiveGuestId);
       }
 
-      createdId = this.repo.create({
+      return await txRepos.addresses.create({
         customer_id: effectiveCustomerId ? Number(effectiveCustomerId) : null,
         guest_id: effectiveCustomerId ? null : (effectiveGuestId ? String(effectiveGuestId) : null),
         title,
@@ -125,16 +127,16 @@ class AddressService {
       });
     });
 
-    return this.getAddressById(createdId);
+    return await this.getAddressById(createdId);
   }
 
   /**
    * Update address with security boundary check
    */
-  updateAddress(id, data, { customerId = null, guestId = null } = {}) {
+  async updateAddress(id, data, { customerId = null, guestId = null } = {}) {
     const effectiveCustomerId = customerId !== null ? customerId : (data.customerId || null);
     const effectiveGuestId = guestId !== null ? guestId : (data.guestId || null);
-    const existing = this.getAddressById(id, { customerId: effectiveCustomerId, guestId: effectiveGuestId });
+    const existing = await this.getAddressById(id, { customerId: effectiveCustomerId, guestId: effectiveGuestId });
     if (!existing) {
       throw new Error('العنوان غير موجود أو لا تملك صلاحية الوصول إليه');
     }
@@ -166,14 +168,18 @@ class AddressService {
       formattedAddress = [...new Set(parts)].join(' - ');
     }
 
-    const isDefault = data.is_default !== undefined ? (data.is_default ? 1 : 0) : existing.is_default;
+    const wasDefault = existing.is_default === true || existing.is_default === 1;
+    const isDefault = data.is_default !== undefined ? (data.is_default ? 1 : 0) : (wasDefault ? 1 : 0);
 
-    this.tx.run(() => {
-      if (isDefault && isDefault !== existing.is_default) {
-        this.repo.clearDefaults(existing.customer_id, existing.guest_id);
+    await this.tx.run(async (client) => {
+      const { getRepositories: getRepos } = require('../repositories');
+      const txRepos = getRepos(null, client);
+
+      if (isDefault && !wasDefault) {
+        await txRepos.addresses.clearDefaults(existing.customer_id, existing.guest_id);
       }
 
-      this.repo.update(id, {
+      await txRepos.addresses.update(id, {
         title,
         country,
         province,
@@ -190,27 +196,27 @@ class AddressService {
       });
     });
 
-    return this.getAddressById(id);
+    return await this.getAddressById(id);
   }
 
   /**
    * Delete address with security boundary check
    */
-  deleteAddress(id, { customerId = null, guestId = null } = {}) {
-    const existing = this.getAddressById(id, { customerId, guestId });
+  async deleteAddress(id, { customerId = null, guestId = null } = {}) {
+    const existing = await this.getAddressById(id, { customerId, guestId });
     if (!existing) {
       throw new Error('العنوان غير موجود أو لا تملك صلاحية حذفه');
     }
 
-    this.repo.delete(id);
+    await this.repo.delete(id);
     return { success: true, id };
   }
 
   /**
    * Set address as default
    */
-  setDefault(id, { customerId = null, guestId = null } = {}) {
-    return this.updateAddress(id, { is_default: true }, { customerId, guestId });
+  async setDefault(id, { customerId = null, guestId = null } = {}) {
+    return await this.updateAddress(id, { is_default: true }, { customerId, guestId });
   }
 }
 

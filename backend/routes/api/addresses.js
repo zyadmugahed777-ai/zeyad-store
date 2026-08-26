@@ -2,12 +2,12 @@ const router = require('express').Router();
 const { addressService } = require('../../services/address-service');
 
 // Get all saved addresses for current user / guest
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   try {
     const customerId = req.session?.customer?.id || null;
     const guestId = req.headers['x-guest-id'] || req.query.guestId || null;
 
-    const addresses = addressService.getAddresses({ customerId, guestId });
+    const addresses = await addressService.getAddresses({ customerId, guestId });
     res.json({
       success: true,
       count: addresses.length,
@@ -19,12 +19,12 @@ router.get('/', (req, res) => {
 });
 
 // Get single address
-router.get('/:id', (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
     const customerId = req.session?.customer?.id || null;
     const guestId = req.headers['x-guest-id'] || req.query.guestId || null;
 
-    const address = addressService.getAddressById(req.params.id, { customerId, guestId });
+    const address = await addressService.getAddressById(req.params.id, { customerId, guestId });
     if (!address) {
       return res.status(404).json({ success: false, error: 'العنوان غير موجود أو لا تملك صلاحية الوصول إليه' });
     }
@@ -35,12 +35,12 @@ router.get('/:id', (req, res) => {
 });
 
 // Create new address
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const customerId = req.session?.customer?.id || null;
     const guestId = req.headers['x-guest-id'] || req.body.guestId || null;
 
-    const address = addressService.createAddress(req.body, { customerId, guestId });
+    const address = await addressService.createAddress(req.body, { customerId, guestId });
     res.status(201).json({
       success: true,
       message: 'تم حفظ العنوان بنجاح',
@@ -52,12 +52,12 @@ router.post('/', (req, res) => {
 });
 
 // Update address
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res) => {
   try {
     const customerId = req.session?.customer?.id || null;
     const guestId = req.headers['x-guest-id'] || req.body.guestId || null;
 
-    const address = addressService.updateAddress(req.params.id, req.body, { customerId, guestId });
+    const address = await addressService.updateAddress(req.params.id, req.body, { customerId, guestId });
     res.json({
       success: true,
       message: 'تم تحديث العنوان بنجاح',
@@ -69,12 +69,12 @@ router.put('/:id', (req, res) => {
 });
 
 // Delete address
-router.delete('/:id', (req, res) => {
+router.delete('/:id', async (req, res) => {
   try {
     const customerId = req.session?.customer?.id || null;
     const guestId = req.headers['x-guest-id'] || req.query.guestId || null;
 
-    addressService.deleteAddress(req.params.id, { customerId, guestId });
+    await addressService.deleteAddress(req.params.id, { customerId, guestId });
     res.json({
       success: true,
       message: 'تم حذف العنوان بنجاح'
@@ -85,12 +85,12 @@ router.delete('/:id', (req, res) => {
 });
 
 // Set address as default
-router.post('/:id/default', (req, res) => {
+router.post('/:id/default', async (req, res) => {
   try {
     const customerId = req.session?.customer?.id || null;
     const guestId = req.headers['x-guest-id'] || req.body.guestId || null;
 
-    const address = addressService.setDefault(req.params.id, { customerId, guestId });
+    const address = await addressService.setDefault(req.params.id, { customerId, guestId });
     res.json({
       success: true,
       message: 'تم تعيين العنوان كعنوان افتراضي',
