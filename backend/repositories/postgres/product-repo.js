@@ -177,7 +177,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
       ${whereClause}
     `;
 
-    return await this.db.prepare(countQuery).get(...params).total;
+    return (await this.db.prepare(countQuery).get(...params)).total;
   }
 
   _buildPublicWhereAndOrder(filters = {}) {
@@ -246,7 +246,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
   async countAdminList(filters = {}) {
     const { querySql, params } = this._buildAdminQuery(filters);
     const countSql = 'SELECT COUNT(*) as c FROM (' + querySql + ')';
-    return await this.db.prepare(countSql).get(...params).c;
+    return (await this.db.prepare(countSql).get(...params)).c;
   }
 
   _buildAdminQuery(filters = {}) {

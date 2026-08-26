@@ -17,19 +17,17 @@ function translateSqliteToPg(sql) {
   pgSql = pgSql.replace(/datetime\('now',\s*\?\)/gi, "NOW() + (?)::INTERVAL");
   pgSql = pgSql.replace(/\bexpired\s*([><]=?)\s*NOW\(\)/gi, 'expired::TIMESTAMPTZ $1 NOW()');
 
-  // 2. Translate boolean column comparisons
-  pgSql = pgSql.replace(/\bis_active\s*=\s*1\b/gi, 'is_active = TRUE');
-  pgSql = pgSql.replace(/\bis_active\s*=\s*0\b/gi, 'is_active = FALSE');
-  pgSql = pgSql.replace(/\bis_archived\s*=\s*0\b/gi, 'is_archived = FALSE');
-  pgSql = pgSql.replace(/\bis_archived\s*=\s*1\b/gi, 'is_archived = TRUE');
-  pgSql = pgSql.replace(/\bis_default\s*=\s*1\b/gi, 'is_default = TRUE');
-  pgSql = pgSql.replace(/\bis_default\s*=\s*0\b/gi, 'is_default = FALSE');
-  pgSql = pgSql.replace(/\bis_primary\s*=\s*1\b/gi, 'is_primary = TRUE');
-  pgSql = pgSql.replace(/\bis_primary\s*=\s*0\b/gi, 'is_primary = FALSE');
-  pgSql = pgSql.replace(/\bis_featured\s*=\s*1\b/gi, 'is_featured = TRUE');
-  pgSql = pgSql.replace(/\bis_featured\s*=\s*0\b/gi, 'is_featured = FALSE');
-  pgSql = pgSql.replace(/\bis_visible\s*=\s*1\b/gi, 'is_visible = TRUE');
-  pgSql = pgSql.replace(/\bis_visible\s*=\s*0\b/gi, 'is_visible = FALSE');
+  // 2. Translate boolean column comparisons (all 13 BOOLEAN columns in postgres-schema.sql)
+  const BOOLEAN_COLUMNS = [
+    'is_active', 'is_archived', 'is_default', 'is_primary', 'is_visible',
+    'is_confirmed', 'is_enabled', 'is_read', 'free_shipping', 'is_new',
+    'is_best_seller', 'requires_installation', 'editable'
+  ];
+  for (const col of BOOLEAN_COLUMNS) {
+    const boundary = col.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    pgSql = pgSql.replace(new RegExp(`\\b${boundary}\\s*=\\s*1\\b`, 'gi'), `${col} = TRUE`);
+    pgSql = pgSql.replace(new RegExp(`\\b${boundary}\\s*=\\s*0\\b`, 'gi'), `${col} = FALSE`);
+  }
 
   // Handle INSERT OR IGNORE INTO -> INSERT INTO ... ON CONFLICT DO NOTHING
   let isInsertOrIgnore = false;

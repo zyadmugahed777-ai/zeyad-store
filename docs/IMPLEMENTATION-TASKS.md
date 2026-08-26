@@ -20,12 +20,13 @@ Per the plan's token-efficiency rule, full per-task detail (Task ID · Title · 
 
 ## Wave 1 — Data-layer correctness
 
-Tasks to be detailed immediately before execution:
-- W1-T1: Extend boolean column allowlist in `postgres-base-repository.js` from 6 to all 13 boolean columns; remove dead `is_featured` rule, confirm real column name.
-- W1-T2: Register `pg.types.setTypeParser` for NUMERIC/DECIMAL OIDs so money values come back as JS numbers (or a documented decimal type), not strings.
-- W1-T3: Fix the 11 `await x.get(...).count` precedence bugs (`await (x.get(...)).count`).
-- W1-T4: Add pool connection timeouts to the `pg` Pool config.
-- W1-T5: Audit `-N days` date arithmetic and `RETURNING` clause handling in the shim for correctness beyond the boolean/count fixes.
+- **W1-T1 (DONE)**: Extended the boolean column rewrite in `backend/repositories/postgres/postgres-base-repository.js` from a hardcoded 6-column list (one of which, `is_featured`, doesn't exist in the schema) to a `BOOLEAN_COLUMNS` array covering all 13 real boolean columns confirmed against `db/postgres-schema.sql` (`is_active, is_archived, is_default, is_primary, is_visible, is_confirmed, is_enabled, is_read, free_shipping, is_new, is_best_seller, requires_installation, editable`). Verified with `node -e "require(...)"`.
+- **W1-T2 (DONE)**: Registered `pg.types.setTypeParser(1700, parseFloat)` in `backend/config/pg-database.js` (module load time, before any pool/query executes) so NUMERIC/DECIMAL columns — order totals, prices, coupon amounts, exchange rates — come back as JS numbers instead of strings. Confirmed no other production file constructs a `pg.Pool` outside this module (only test/tooling scripts require `pg` directly), so the global type registry patch covers all runtime queries.
+- **W1-T3 (DONE)**: Fixed all 11 `await x.prepare(...).get(...).count` (and `.total`, `.c`) operator-precedence bugs across `auth-repo.js` (×2), `category-repo.js` (×2), `department-repo.js` (×3), `media-repo.js` (×1), `newsletter-repo.js` (×1), `product-repo.js` (×2) — rewritten to `(await x.prepare(...).get(...)).count` so the property read happens on the resolved row, not the pending Promise. Verified each file still parses with `node -e "require(...)"`.
+- **W1-T4 (DONE, no change needed)**: `backend/config/pg-database.js` already sets `idleTimeoutMillis: 30000` and `connectionTimeoutMillis: 5000` on the Pool config.
+- **W1-T5 (deferred)**: `-N days` date arithmetic and `RETURNING` clause handling beyond the boolean/count fixes — not exercised by any currently-known bug; revisit if Wave 3/7 testing surfaces a date or RETURNING-related defect.
+
+**Not yet fixed (belongs to later waves, not Wave 1)**: `postgres-base-repository.js`'s `db.transaction(fn)` helper calls `fn.apply(txRepo, args)`, but every one of its 22 call sites across the postgres repos passes an arrow function, which ignores the `apply`-supplied `this` and keeps using the outer (pool-bound) `this` — confirmed by inspection, matches `CRITICAL-FINDINGS.md` #2b. This is Wave 3 (transactions & financial integrity) scope, which also depends on Wave 2 (async contract) per `DEPENDENCY-GRAPH.md` — not fixed in this pass.
 
 ## Later waves
 

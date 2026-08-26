@@ -106,7 +106,7 @@ class PostgresAuthRepo extends PostgresBaseRepository {
     }
 
     const sql = `SELECT COUNT(*) as count FROM admin_users u ${where}`;
-    return await this.db.prepare(sql).get(...params).count;
+    return (await this.db.prepare(sql).get(...params)).count;
   }
 
   /**
@@ -114,7 +114,7 @@ class PostgresAuthRepo extends PostgresBaseRepository {
    * @returns {number}
    */
   async countAdminUsersTotal() {
-    return await this.db.prepare('SELECT COUNT(*) as count FROM admin_users').get().count;
+    return (await this.db.prepare('SELECT COUNT(*) as count FROM admin_users').get()).count;
   }
 
   /**

@@ -58,7 +58,7 @@ class PostgresNewsletterRepo extends PostgresBaseRepository {
    * @returns {number}
    */
   async count() {
-    return await this.db.prepare('SELECT COUNT(*) as count FROM newsletter').get().count;
+    return (await this.db.prepare('SELECT COUNT(*) as count FROM newsletter').get()).count;
   }
 }
 

@@ -5,9 +5,17 @@
  * Completely isolated from SQLite connection pool.
  */
 
-const { Pool } = require('pg');
+const { Pool, types } = require('pg');
 const fs = require('fs');
 const path = require('path');
+
+// PostgreSQL NUMERIC/DECIMAL (OID 1700) comes back as a string by default so
+// arbitrary-precision values aren't silently truncated. The schema's NUMERIC
+// columns (order totals, prices, coupon amounts, exchange rates) are all
+// well within JS's safe integer/float range, so parse them to numbers here
+// once, globally, instead of patching every call site that does `=== 1` or
+// string concatenation with `+` against these values.
+types.setTypeParser(1700, (val) => (val === null ? null : parseFloat(val)));
 
 let pool = null;
 

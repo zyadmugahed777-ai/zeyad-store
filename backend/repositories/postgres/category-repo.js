@@ -116,7 +116,7 @@ class PostgresCategoryRepo extends PostgresBaseRepository {
     }
 
     const sql = `SELECT COUNT(*) as count FROM categories c ${where}`;
-    return await this.db.prepare(sql).get(...params).count;
+    return (await this.db.prepare(sql).get(...params)).count;
   }
 
   /**
@@ -177,7 +177,7 @@ class PostgresCategoryRepo extends PostgresBaseRepository {
    * @returns {number}
    */
   async getProductCount(categoryId) {
-    return await this.db.prepare('SELECT COUNT(*) as count FROM products WHERE category_id = ?').get(categoryId).count;
+    return (await this.db.prepare('SELECT COUNT(*) as count FROM products WHERE category_id = ?').get(categoryId)).count;
   }
 
   /**

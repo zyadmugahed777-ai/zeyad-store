@@ -79,7 +79,7 @@ class PostgresMediaRepo extends PostgresBaseRepository {
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const sql = `SELECT COUNT(*) as count FROM media ${whereSql}`;
-    return await this.db.prepare(sql).get(...params).count;
+    return (await this.db.prepare(sql).get(...params)).count;
   }
 
   /**
