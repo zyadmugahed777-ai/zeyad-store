@@ -8,10 +8,45 @@ const { executeCustomerTool } = require('../../services/ai/customer-tools');
 
 const { getRepositories } = require('../../repositories');
 
+// Rate limiting: this endpoint is unauthenticated by design (guests chat
+// with Najm) and each call costs at least one real AI-provider round trip
+// on the store's own key, so it needs a floor against scripted abuse.
+// Same sliding-window pattern as routes/api/customer-reports.js.
+const chatRateLimitMap = new Map();
+const CHAT_RATE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
+const MAX_CHAT_MESSAGES_PER_WINDOW = 20; // generous enough for a real conversation
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, timestamps] of chatRateLimitMap.entries()) {
+    const valid = timestamps.filter(t => now - t < CHAT_RATE_WINDOW_MS);
+    if (valid.length === 0) chatRateLimitMap.delete(key);
+    else chatRateLimitMap.set(key, valid);
+  }
+}, 10 * 60 * 1000);
+
+function customerChatRateLimit(req, res, next) {
+  const ip = req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
+  const guestId = req.headers['x-guest-id'] || req.body?.guestId || req.body?.sessionId || '';
+  const key = `${ip}_${guestId}`;
+
+  const now = Date.now();
+  const timestamps = (chatRateLimitMap.get(key) || []).filter(t => now - t < CHAT_RATE_WINDOW_MS);
+  if (timestamps.length >= MAX_CHAT_MESSAGES_PER_WINDOW) {
+    return res.status(429).json({
+      success: false,
+      error: 'تم تجاوز الحد المسموح من الرسائل خلال فترة قصيرة. يرجى الانتظار قليلاً قبل المتابعة.'
+    });
+  }
+  timestamps.push(now);
+  chatRateLimitMap.set(key, timestamps);
+  next();
+}
+
 /**
  * Main Customer Chat Endpoint
  */
-router.post('/customer-chat', async (req, res) => {
+router.post('/customer-chat', customerChatRateLimit, async (req, res) => {
   try {
     const repos = getRepositories();
     const message = String(req.body.message || '').trim();

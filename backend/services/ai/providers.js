@@ -301,9 +301,9 @@ class GeminiProvider extends AIProvider {
 
       contents.push({ role: 'user', parts });
 
-      const response = await fetch(`${baseUrl}/models/${model}:generateContent?key=${encodeURIComponent(this.settings.apiToken)}`, {
+      const response = await fetch(`${baseUrl}/models/${model}:generateContent`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': this.settings.apiToken },
         body: JSON.stringify({
           contents,
           generationConfig: {
