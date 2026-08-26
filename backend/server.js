@@ -44,6 +44,25 @@ app.get(['/product/:id', '/products/:id', '/p/:id'], (req, res) => {
   res.redirect(301, `/product.html?id=${encodeURIComponent(req.params.id)}`);
 });
 
+// The repo root is served as static files below so the storefront's
+// top-level HTML/CSS/JS assets work, but the root also contains the
+// `backend/` app itself (including db/zeyad.db and db/backups/*.sql --
+// admin bcrypt hashes and customer PII) plus assorted dev/ops directories
+// that were never meant to be web-accessible. express.static only ignores
+// dotfiles by default; block these non-dotfile paths explicitly before the
+// static handler ever sees them.
+const BLOCKED_STATIC_PREFIXES = [
+  '/backend', '/node_modules', '/backups', '/docs', '/scratch', '/archive',
+  '/ai', '/.git', '/.agent', '/.agents', '/.claude', '/.codex', '/.vscode'
+];
+app.use((req, res, next) => {
+  const p = req.path.toLowerCase();
+  if (BLOCKED_STATIC_PREFIXES.some(prefix => p === prefix || p.startsWith(prefix + '/'))) {
+    return res.status(404).sendFile(path.join(__dirname, '..', '404.html'));
+  }
+  next();
+});
+
 app.use(express.static(path.join(__dirname, '..'), { extensions: ['html'] }));
 
 app.use('/admin-assets', express.static(path.join(__dirname, 'public', 'admin')));
@@ -68,7 +87,17 @@ app.use(session({
   cookie: {
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production'
+    secure: process.env.NODE_ENV === 'production',
+    // Blocks the session cookie from being sent on cross-site POST requests
+    // (the classic auto-submitting hidden-form CSRF attack), which matters
+    // most for the admin panel's multipart routes: csrf.js's token check
+    // can't see req.body._csrf for multipart requests (multer hasn't parsed
+    // the body yet when csrfProtection runs), so it deliberately lets any
+    // authenticated admin's multipart POST through. SameSite=Lax is the
+    // actual backstop for that gap without reordering every admin route's
+    // middleware. Lax (not Strict) so a normal top-level link/navigation
+    // into the admin panel still carries the session.
+    sameSite: 'lax'
   }
 }));
 
