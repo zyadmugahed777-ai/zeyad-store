@@ -1,0 +1,45 @@
+# ZeyadStore — Master Implementation Plan
+
+Executes the findings in `CRITICAL-FINDINGS.md` and the per-area audits (`BACKEND-AUDIT.md`, `ADMIN-AUDIT.md`, `MEDIA-AUDIT.md`, `NAJM-AUDIT.md`, `SQLITE-LEGACY-AUDIT.md`). Roughly 58 tasks (see `IMPLEMENTATION-TASKS.md`) across 14 waves, ordered by dependency in `DEPENDENCY-GRAPH.md` — not by symptom severity, because the async contract and the SQLite→Postgres shim sit underneath nearly everything else.
+
+## Wave structure
+
+| Wave | Scope | Why here |
+|---|---|---|
+| **0** | Safety baseline: commit the uncommitted tree to a branch (done — `44ddb39` on `main` in the main directory); record boot log + health check + baseline test results; provision a scratch DB for tests. | Nothing else may start without a rollback point |
+| **1** | Data-layer correctness: harden the shim (boolean allowlist → all 13 columns, `-N days` dates, `RETURNING` exclusion by target table); register `pg` NUMERIC type parsing; fix the 11 `await ... .count` precedence bugs; add pool timeouts. | Everything above the repo layer depends on it |
+| **2** | Async contract: fix the ~60 un-awaited repo calls; remove the `settings-service` Promise-swallow; fix `currency-service` consequences; add `unhandledRejection` handling; lint rule against floating promises. Admin-AI permission gates (Najm §19) must be fixed *before* the corresponding `tools.js` awaits. | Widest blast radius; hard-gated ordering |
+| **3** | Transactions & financial integrity: repair both transaction mechanisms (pass the client explicitly; arrow → function); make order creation atomic; stock decrement with row locking; fix coupon redemption; replace `order-number.js` with a PostgreSQL sequence. | Depends on 1+2; unblocks checkout |
+| **4** | Auth & sessions: `routes/api/auth.js`; `ensureDefaultAdmin`; cookie hardening; `NODE_ENV`. | Depends on 2 |
+| **5** | Products, images, video: fix `form.ejs` syntax + hoist handlers to module scope; boolean normalization for `is_primary`; clear existing primary on insert; `MAX_FILE_SIZE` per-field limits; absolute `UPLOAD_DIR`; reconcile the two upload trees. | Depends on 1 (booleans) |
+| **6** | Admin panel: remaining broken CRUD, orphan routes/buttons, `syncFrontend()` races, RBAC write-level checks, CSRF on multipart, media path traversal. | Depends on 2, 5 |
+| **7** | Commerce flows: cart, checkout, coupons, delivery, customers; reconcile to Δ = 0 against the golden master. | Depends on 3 |
+| **8** | CMS, reports, notifications. | Depends on 2 |
+| **9** | Najm & AI: identity fix first (one line), then draft TTL/ownership/idempotency, track-order IDOR, tool-arg bugs, `CAST(id AS TEXT)`, per-tool try/catch, remove fabricated grounding defaults, provider validation, rate limiting, sales-assistant behaviour spec. | Depends on 1, 2, 3 |
+| **10** | Frontend↔backend contract: numeric string handling; replace the static `zfb-config.js` snapshot (hardcodes `exchangeRate: 140`) with live settings. | Depends on 1, 2 |
+| **11** | Security & performance hardening: static-root scoping, CORS, CSP, secrets, rate limiting, error-message classification, N+1s. | Depends on most |
+| **12** | SQLite legacy removal — only after 1-3 prove PostgreSQL exclusively serves traffic. | Last — needs proven stability |
+| **13** | Full regression & production verification. | Terminal |
+
+**Critical path**: W0 → W1 → W2 → W3 → W7 → W13. Waves 4, 5, 8 can run in parallel after W2. Wave 9 needs W3. Waves 6 and 10 need W5/W2 respectively. Wave 11 is broadly parallel; Wave 12 must be last.
+
+## Constraints (apply to every task)
+
+- No redesign — preserve current UI/UX and visual identity; frontend edits only where a bug blocks existing functionality, minimally.
+- Human-approval gates: schema changes, data migrations, credential changes, flipping `DATABASE_TYPE`, destructive operations, financial-rule changes.
+- Financial changes require Δ = 0.0000 reconciliation against `backend/tests/golden-master-baseline.json`.
+- Engineering independence: if code inspection shows a better/safer solution than what the audit suggested, use it — current code + runtime behavior + DB state outrank the historical audit text.
+
+## Process per task
+
+1. Read only the relevant audit section + affected files (targeted, not a full rescan).
+2. Confirm root cause against current code before editing.
+3. Implement the minimal correct fix.
+4. Test the change; run only related tests.
+5. Check for regressions and (where relevant) DB integrity.
+6. Confirm SQLite isn't back in the runtime path for anything this task touched.
+7. Update task status in `IMPLEMENTATION-TASKS.md`.
+
+## Status log
+
+- 2026-08-26 — Wave 0 safety checkpoint committed (`44ddb39`, branch `main`, main directory). Docs in this list written to disk (they existed only as planning-session output before this). Wave 1 starting next.
