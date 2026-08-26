@@ -3,7 +3,7 @@ const { getRepositories } = require('../../repositories');
 const { customerRequestService } = require('../../services/customer-request-service');
 const { sanitize, normalizePhone } = require('../../utils/helpers');
 
-router.post('/', (req, res, next) => {
+router.post('/', async (req, res, next) => {
   try {
     const { customerRequests: requestRepo } = getRepositories();
     const { fullName, phone, email, designType, dimensions, budget, stylePref, details } = req.body;
@@ -21,7 +21,7 @@ router.post('/', (req, res, next) => {
     ].filter(Boolean).join('\n');
 
     // 1. Create canonical Customer Request & linked notification
-    const requestRecord = customerRequestService.createRequest({
+    const requestRecord = await customerRequestService.createRequest({
       requestType: 'design',
       customerName: fullName,
       phone,
@@ -35,7 +35,7 @@ router.post('/', (req, res, next) => {
     });
 
     // 2. Legacy mirror insert via repository
-    requestRepo.createLegacyDesign({
+    await requestRepo.createLegacyDesign({
       full_name: sanitize(fullName),
       phone: normalizePhone(phone),
       design_type: sanitize(designType),

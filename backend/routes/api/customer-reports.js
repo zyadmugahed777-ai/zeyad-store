@@ -86,15 +86,15 @@ router.post('/', (req, res) => {
         const parsed = typeof rawCtx === 'string' ? JSON.parse(rawCtx) : (rawCtx || {});
         if (parsed && typeof parsed === 'object') {
           if (parsed.productId) {
-            const prod = repos.products.findById(parsed.productId) || repos.products.findByProductId(parsed.productId);
+            const prod = (await repos.products.findById(parsed.productId)) || (await repos.products.findByProductId(parsed.productId));
             if (prod) verifiedContext.productId = prod.id, verifiedContext.productTitle = prod.title;
           }
           if (parsed.categoryId) {
-            const cat = repos.categories.findById(parsed.categoryId) || repos.categories.findBySlugWithCount(parsed.categoryId);
+            const cat = (await repos.categories.findById(parsed.categoryId)) || (await repos.categories.findBySlugWithCount(parsed.categoryId));
             if (cat) verifiedContext.categoryId = cat.id, verifiedContext.categoryName = cat.name_ar;
           }
           if (parsed.orderId) {
-            const ord = repos.orders.findById(parsed.orderId);
+            const ord = await repos.orders.findById(parsed.orderId);
             if (ord && (!ord.customer_phone || normalizePhone(ord.customer_phone) === customerPhone)) {
               verifiedContext.orderId = ord.order_id;
             }
@@ -111,7 +111,7 @@ router.post('/', (req, res) => {
       const imagePath = req.file ? `/uploads/reports/${req.file.filename}` : null;
 
       // Create Report via Repository
-      const created = repos.customerReports.create({
+      const created = await repos.customerReports.create({
         customer_name: customerName,
         customer_phone: customerPhone,
         customer_email: customerEmail,
@@ -130,7 +130,7 @@ router.post('/', (req, res) => {
 
       // Notify Admin via NotificationService
       try {
-        notificationService.createNotification({
+        await notificationService.createNotification({
           type: 'report',
           entityType: 'customer_report',
           entityId: created.reportId,
@@ -162,21 +162,21 @@ router.post('/', (req, res) => {
  * GET /api/customer-reports/track/:reportNumber
  * Secure Tracking with Token / Phone authentication
  */
-router.get('/track/:reportNumber', (req, res) => {
+router.get('/track/:reportNumber', async (req, res) => {
   try {
     const repos = getRepositories();
     const rawNumber = String(req.params.reportNumber || '').trim().toUpperCase();
     const token = String(req.query.token || req.headers['x-tracking-token'] || '').trim();
     const phone = normalizePhone(req.query.phone || '');
 
-    const report = repos.customerReports.findByReportNumberAndPhone(rawNumber, phone) || repos.customerReports.findByReportNumber(rawNumber);
+    const report = (await repos.customerReports.findByReportNumberAndPhone(rawNumber, phone)) || (await repos.customerReports.findByReportNumber(rawNumber));
 
     if (!report) {
       return res.status(404).json({ success: false, error: 'لم يتم العثور على بلاغ بهذا الرقم.' });
     }
 
     // Update last customer view timestamp
-    repos.customerReports.touchCustomerView(report.id);
+    await repos.customerReports.touchCustomerView(report.id);
 
     const statusAr = STATUS_AR_MAP[report.status] || report.status;
     const isOwner = (token && token === report.tracking_token) || (phone && normalizePhone(report.customer_phone) === phone) || (req.session?.admin);

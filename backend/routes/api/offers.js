@@ -1,11 +1,11 @@
 const router = require('express').Router();
 const { getRepositories } = require('../../repositories');
 
-router.get('/', (req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
     const repos = getRepositories();
     const now = new Date().toISOString();
-    const offers = repos.offers.findActive(now);
+    const offers = await repos.offers.findActive(now);
     res.json({ success: true, data: offers });
   } catch (error) {
     next(error);

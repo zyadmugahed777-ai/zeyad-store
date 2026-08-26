@@ -1,14 +1,14 @@
 const router = require('express').Router();
 const { getRepositories } = require('../../repositories');
 
-router.get('/', (req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
     const { settings: settingsRepo } = getRepositories();
     // Return only safe public settings
-    const settings = settingsRepo.findByGroups([
+    const settings = await settingsRepo.findByGroups([
       'general', 'delivery', 'payment', 'contact', 'social', 'branding', 'commerce', 'theme'
     ]);
-    
+
     const formatted = {};
     settings.forEach(s => {
       let val = s.value;
@@ -26,21 +26,21 @@ router.get('/', (req, res, next) => {
   }
 });
 
-router.get('/:key', (req, res, next) => {
+router.get('/:key', async (req, res, next) => {
   try {
     const { settings: settingsRepo } = getRepositories();
-    const setting = settingsRepo.findByKey(req.params.key);
+    const setting = await settingsRepo.findByKey(req.params.key);
     if (!setting) {
       return res.status(404).json({ success: false, error: 'غير موجود' });
     }
-    
+
     let val = setting.value;
     if (setting.type === 'json' && val) {
       try { val = JSON.parse(val); } catch (e) {}
     } else if (setting.type === 'number' && val) {
       val = parseFloat(val);
     }
-    
+
     res.json({ success: true, data: { key: req.params.key, value: val } });
   } catch (error) {
     next(error);

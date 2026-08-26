@@ -4,7 +4,7 @@ const { customerRequestService } = require('../../services/customer-request-serv
 const { sanitize, normalizePhone } = require('../../utils/helpers');
 const upload = require('../../middleware/upload');
 
-router.post('/', upload.single('boqFile'), (req, res, next) => {
+router.post('/', upload.single('boqFile'), async (req, res, next) => {
   try {
     const { media: mediaRepo, customerRequests: requestRepo } = getRepositories();
     const { fullName, phone, companyName, email, projectType, productsDetails } = req.body;
@@ -18,7 +18,7 @@ router.post('/', upload.single('boqFile'), (req, res, next) => {
     if (req.file) {
       boqPath = '/uploads/quotes/' + req.file.filename;
       attachments.push(boqPath);
-      mediaRepo.create({
+      await mediaRepo.create({
         filename: req.file.filename,
         original_name: req.file.originalname,
         mime_type: req.file.mimetype,
@@ -35,7 +35,7 @@ router.post('/', upload.single('boqFile'), (req, res, next) => {
     ].filter(Boolean).join('\n');
 
     // 1. Create canonical Customer Request & linked notification
-    const requestRecord = customerRequestService.createRequest({
+    const requestRecord = await customerRequestService.createRequest({
       requestType: 'quote',
       customerName: fullName,
       phone,
@@ -50,7 +50,7 @@ router.post('/', upload.single('boqFile'), (req, res, next) => {
     });
 
     // 2. Legacy mirror insert via repository
-    requestRepo.createLegacyQuote({
+    await requestRepo.createLegacyQuote({
       full_name: sanitize(fullName),
       phone: normalizePhone(phone),
       company_name: sanitize(companyName),

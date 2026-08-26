@@ -3,7 +3,7 @@ const { getRepositories } = require('../../repositories');
 const { customerRequestService } = require('../../services/customer-request-service');
 const { sanitize, normalizePhone } = require('../../utils/helpers');
 
-router.post('/', (req, res, next) => {
+router.post('/', async (req, res, next) => {
   try {
     const fullName = req.body.fullName || req.body.contactName || req.body.name || '';
     const phone = req.body.phone || req.body.contactPhone || '';
@@ -22,7 +22,7 @@ router.post('/', (req, res, next) => {
     }
 
     // 1. Create canonical Customer Request in Database & Linked Notification
-    const requestRecord = customerRequestService.createRequest({
+    const requestRecord = await customerRequestService.createRequest({
       requestType: 'contact',
       customerName: fullName,
       phone,
@@ -38,7 +38,7 @@ router.post('/', (req, res, next) => {
     });
 
     // 2. Legacy mirror insert for backward compatibility via repository
-    getRepositories().customerRequests.createLegacyContact({
+    await getRepositories().customerRequests.createLegacyContact({
       full_name: sanitize(fullName),
       phone: normalizePhone(phone),
       email: sanitize(email),

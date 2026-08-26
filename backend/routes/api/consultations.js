@@ -4,7 +4,7 @@ const { customerRequestService } = require('../../services/customer-request-serv
 const { sanitize, normalizePhone } = require('../../utils/helpers');
 const upload = require('../../middleware/upload');
 
-router.post('/', upload.array('attachments', 5), (req, res, next) => {
+router.post('/', upload.array('attachments', 5), async (req, res, next) => {
   try {
     const { media: mediaRepo, customerRequests: requestRepo } = getRepositories();
     const { fullName, phone, email, consultationType, details, city, contactMethod } = req.body;
@@ -18,7 +18,7 @@ router.post('/', upload.array('attachments', 5), (req, res, next) => {
       for (const f of req.files) {
         const filePath = '/uploads/consultations/' + f.filename;
         attachments.push(filePath);
-        mediaRepo.create({
+        await mediaRepo.create({
           filename: f.filename,
           original_name: f.originalname,
           mime_type: f.mimetype,
@@ -37,7 +37,7 @@ router.post('/', upload.array('attachments', 5), (req, res, next) => {
     ].filter(Boolean).join('\n');
 
     // 1. Create canonical Customer Request & linked notification
-    const requestRecord = customerRequestService.createRequest({
+    const requestRecord = await customerRequestService.createRequest({
       requestType: 'consultation',
       customerName: fullName,
       phone,
@@ -53,7 +53,7 @@ router.post('/', upload.array('attachments', 5), (req, res, next) => {
     });
 
     // 2. Legacy mirror insert via repository
-    requestRepo.createLegacyConsultation({
+    await requestRepo.createLegacyConsultation({
       full_name: sanitize(fullName),
       phone: normalizePhone(phone),
       consultation_type: sanitize(consultationType),
