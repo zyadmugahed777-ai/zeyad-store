@@ -261,13 +261,16 @@ const customerToolsDefinitions = [
   },
   {
     name: 'get_customer_request',
-    description: 'الاستعلام عن حالة تذكرة أو طلب عميل مسجل سابقاً.',
+    description: 'الاستعلام عن حالة تذكرة أو طلب عميل مسجل سابقاً. يتطلب رقم الهاتف المسجل في التذكرة للتحقق من هوية صاحبها.',
     parameters: {
       type: 'object',
       properties: {
-        request_id: { type: 'string', description: 'رقم الطلب المعتمد (مثال: REQ-2026-1234)' }
+        request_id: { type: 'string', description: 'رقم الطلب المعتمد (مثال: REQ-2026-1234)' },
+        // The handler enforces this independently -- the schema is only a hint
+        // to the model and must never be the security boundary.
+        phone: { type: 'string', description: 'رقم هاتف العميل المسجل في التذكرة (إلزامي للتحقق الأمني)' }
       },
-      required: ['request_id']
+      required: ['request_id', 'phone']
     }
   },
   {
@@ -808,8 +811,30 @@ async function executeCustomerTool(name, args = {}, context = {}) {
     }
 
     case 'get_customer_request': {
-      const req = getCustomerRequest(args.request_id);
+      const phone = String(args.phone || '').trim();
+
+      // request_id is generated as REQ-<year>-<4 random digits>: only 9000
+      // values per year, from Math.random(), so it is trivially enumerable.
+      // Without an ownership check this tool hands out any customer's name,
+      // request text and admin notes to whoever guesses a number -- the same
+      // IDOR shape already closed on track_order, which is the pattern
+      // followed here. The phone check must never be skippable.
+      if (!phone) {
+        return { success: false, error: 'يرجى إدخال رقم الهاتف المسجل في التذكرة لأسباب أمنية.' };
+      }
+
+      // Was missing its await: getCustomerRequest is async, so `req` was a
+      // Promise -- always truthy, so the not-found guard below never fired and
+      // every field read off it was undefined. Najm cheerfully reported a
+      // ticket that did not exist, with blank details.
+      const req = await getCustomerRequest(args.request_id);
       if (!req) return { success: false, error: 'لم يتم العثور على تذكرة بهذا الرقم.' };
+
+      const onFile = String(req.phone || '');
+      if (!onFile || (!onFile.includes(phone) && !phone.includes(onFile))) {
+        return { success: false, error: 'رقم الهاتف المدخل لا يتطابق مع الرقم المسجل في التذكرة لأسباب أمنية.' };
+      }
+
       return {
         success: true,
         requestId: req.request_id,
@@ -824,10 +849,16 @@ async function executeCustomerTool(name, args = {}, context = {}) {
 
     case 'get_store_information':
     case 'get_store_policies': {
-      const settings = repos.settings.findByKeys(['site_name', 'contact_phone', 'contact_whatsapp', 'contact_email', 'contact_address', 'payment_methods', 'shipping_methods']);
+      // Both of these were missing their await. `settings.map(...)` and
+      // `branches.map(...)` therefore ran against a Promise and threw
+      // TypeError every single time, so Najm could never answer a question
+      // about the store's phone, address, payment methods or branches -- it
+      // fell back to the hardcoded defaults below only because Wave 9's
+      // per-tool error isolation swallowed the throw.
+      const settings = await repos.settings.findByKeys(['site_name', 'contact_phone', 'contact_whatsapp', 'contact_email', 'contact_address', 'payment_methods', 'shipping_methods']);
       const info = Object.fromEntries(settings.map(s => [s.key, s.value || '']));
 
-      const branches = repos.branches.findAll({ is_active: 1 });
+      const branches = await repos.branches.findAll({ is_active: 1 });
 
       return {
         success: true,

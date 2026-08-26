@@ -170,7 +170,7 @@ class AdminAiToolsRepo {
       SELECT p.*, c.name_ar as category_name
       FROM products p
       LEFT JOIN categories c ON c.id = p.category_id
-      WHERE p.id = ? OR p.product_id = ?
+      WHERE CAST(p.id AS TEXT) = ? OR p.product_id = ?
     `).get(productId, String(productId || ''));
     if (!product) return null;
     return {
@@ -247,7 +247,7 @@ class AdminAiToolsRepo {
       SELECT o.*, c.first_name, c.last_name, c.city as customer_city, c.total_orders
       FROM orders o
       LEFT JOIN customers c ON c.id = o.customer_id
-      WHERE o.id = ? OR o.order_id = ?
+      WHERE CAST(o.id AS TEXT) = ? OR o.order_id = ?
     `).get(orderId, String(orderId || ''));
     if (!order) return null;
     return {
@@ -279,7 +279,7 @@ class AdminAiToolsRepo {
   }
 
   async getCategoryDetails(categoryId) {
-    const category = await this.db.prepare('SELECT * FROM categories WHERE id = ? OR slug = ?').get(categoryId, String(categoryId || ''));
+    const category = await this.db.prepare('SELECT * FROM categories WHERE CAST(id AS TEXT) = ? OR slug = ?').get(categoryId, String(categoryId || ''));
     if (!category) return null;
     const countRow = await this.db.prepare('SELECT COUNT(*) as count FROM products WHERE category_id = ?').get(category.id);
     const productCount = Number(countRow?.count) || 0;

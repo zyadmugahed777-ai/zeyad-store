@@ -105,7 +105,7 @@ router.post('/create', upload.single('image'), async (req, res, next) => {
     const created = await repos.offers.create(offer);
 
     await logAction(req.session.admin.id, 'CREATE', 'offers', created.id, offer, null, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم إنشاء العرض بنجاح');
     res.redirect('/admin/offers');
   } catch (error) {
@@ -157,7 +157,7 @@ router.post('/:id/edit', upload.single('image'), async (req, res) => {
     await repos.offers.update(req.params.id, offer);
 
     await logAction(req.session.admin.id, 'UPDATE', 'offers', req.params.id, offer, oldOffer, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم تحديث العرض بنجاح');
     res.redirect('/admin/offers');
   } catch (error) {
@@ -180,7 +180,7 @@ router.post('/bulk', async (req, res) => {
     await repos.offers.bulkAction(action, ids);
 
     await logAction(req.session.admin.id, `BULK_${action.toUpperCase()}`, 'offers', ids.join(','), { ids }, null, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم تنفيذ العملية الجماعية');
     res.redirect('/admin/offers');
   } catch (error) {
@@ -195,7 +195,7 @@ router.post('/sort', async (req, res) => {
     const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
     await repos.offers.updateSortOrder(ids);
     await logAction(req.session.admin.id, 'SORT', 'offers', 'bulk', { ids }, null, req.ip);
-    syncFrontend();
+    await syncFrontend();
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
@@ -208,7 +208,7 @@ router.post('/:id/delete', async (req, res) => {
     const oldOffer = await repos.offers.findById(req.params.id);
     await repos.offers.delete(req.params.id);
     await logAction(req.session.admin.id, 'DELETE', 'offers', req.params.id, null, oldOffer, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم حذف العرض');
     res.redirect('/admin/offers');
   } catch (error) {

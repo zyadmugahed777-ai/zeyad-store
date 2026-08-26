@@ -109,7 +109,7 @@ router.post('/create', upload.single('image'), async (req, res) => {
     });
 
     await logAction(req.session.admin.id, 'CREATE', 'categories', result.lastInsertRowid || result.id, req.body, null, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم إضافة التصنيف بنجاح');
     res.redirect('/admin/categories');
   } catch (error) {
@@ -171,7 +171,7 @@ router.post('/:id/edit', upload.single('image'), async (req, res) => {
     });
 
     await logAction(req.session.admin.id, 'UPDATE', 'categories', id, req.body, oldCategory, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم تعديل التصنيف بنجاح');
     res.redirect('/admin/categories');
   } catch (error) {
@@ -193,7 +193,7 @@ router.post('/:id/delete', async (req, res) => {
     await categoryRepo.delete(id);
     
     await logAction(req.session.admin.id, 'DELETE', 'categories', id, null, oldCategory, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم حذف التصنيف بنجاح');
     res.redirect('/admin/categories');
   } catch (error) {

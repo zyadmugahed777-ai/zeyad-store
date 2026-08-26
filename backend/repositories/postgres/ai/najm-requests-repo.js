@@ -73,7 +73,7 @@ class NajmRequestsRepo {
   async getRequestById(idOrRequestId) {
     return await this.db.prepare(`
       SELECT * FROM ai_customer_requests
-      WHERE id = ? OR request_id = ?
+      WHERE CAST(id AS TEXT) = ? OR request_id = ?
     `).get(idOrRequestId, String(idOrRequestId));
   }
 
@@ -83,7 +83,7 @@ class NajmRequestsRepo {
         status = ?,
         admin_notes = COALESCE(?, admin_notes),
         updated_at = NOW()
-      WHERE id = ? OR request_id = ?
+      WHERE CAST(id AS TEXT) = ? OR request_id = ?
     `).run(status, adminNotes ? String(adminNotes).trim() : null, idOrRequestId, String(idOrRequestId));
   }
 

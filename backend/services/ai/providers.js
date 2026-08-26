@@ -484,8 +484,18 @@ function safeJsonParse(str, fallback = {}) {
 }
 
 function createProvider(settings) {
-  if (!settings) {
-    settings = getProviderSettings(true);
+  // This used to lazily self-load via `settings = getProviderSettings(true)`,
+  // but that function is async: the assignment produced a Promise, so
+  // `settings.provider` below was undefined and the call fell through to
+  // BedrockProvider holding a Promise as its configuration. The failure was
+  // silent -- you got a provider object that could never work, regardless of
+  // which provider the store had actually configured. (Wave 9 recorded this
+  // Bedrock fallthrough as unreachable; it was reachable through exactly here.)
+  //
+  // createProvider is synchronous and every real caller already resolves its
+  // settings first, so the honest contract is to require them.
+  if (!settings || typeof settings !== 'object' || typeof settings.then === 'function') {
+    throw new Error('createProvider() requires resolved provider settings; await getProviderSettings() first.');
   }
   switch (settings.provider) {
     case 'openai-compatible':
@@ -503,7 +513,13 @@ function createProvider(settings) {
 }
 
 async function testProvider(settings) {
-  const provider = createProvider(settings || getProviderSettings(true));
+  // `settings || getProviderSettings(true)` handed createProvider a Promise
+  // whenever no settings were passed -- which is the only way the admin
+  // panel's "test connection" button calls it (routes/api/admin-ai.js).
+  // So the diagnostic always tested a misconfigured Bedrock provider instead
+  // of the provider the store is actually set up with.
+  const resolved = settings || (await getProviderSettings(true));
+  const provider = createProvider(resolved);
   return provider.test();
 }
 

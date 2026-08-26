@@ -165,9 +165,48 @@ window.ZFB_CONFIG = {
   }
 }
 
-// Run if called directly
-if (require.main === module) {
-  syncFrontend();
+// ---------------------------------------------------------------------------
+// Serialization guard.
+//
+// syncFrontend() rewrites products_db.js / products_db.json / zfb-config.js in
+// full (products_db.js is ~800KB). It is invoked from 14 admin write paths,
+// and every one of them called it without awaiting, so two saves close together
+// produced two overlapping runs: each gathers its own snapshot, then both write,
+// and the slower run wins -- silently republishing the older snapshot over the
+// newer one. The admin also got their redirect before any write had happened.
+//
+// This wrapper keeps at most one sync in flight. A request arriving while one is
+// running is coalesced into a single follow-up run (rather than queueing N of
+// them), which is enough because each run rebuilds from current database state.
+// ---------------------------------------------------------------------------
+const syncFrontendUnsafe = syncFrontend;
+
+let inFlight = null;
+let rerunQueued = false;
+
+function syncFrontendSerialized() {
+  if (inFlight) {
+    rerunQueued = true;
+    return inFlight;
+  }
+
+  inFlight = (async () => {
+    let result = await syncFrontendUnsafe();
+    while (rerunQueued) {
+      rerunQueued = false;
+      result = await syncFrontendUnsafe();
+    }
+    return result;
+  })().finally(() => {
+    inFlight = null;
+  });
+
+  return inFlight;
 }
 
-module.exports = { syncFrontend };
+// Run if called directly
+if (require.main === module) {
+  syncFrontendSerialized();
+}
+
+module.exports = { syncFrontend: syncFrontendSerialized, syncFrontendUnsafe };

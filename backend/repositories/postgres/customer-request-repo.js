@@ -14,7 +14,7 @@ class PostgresCustomerRequestRepo extends PostgresBaseRepository {
   async findById(idOrRequestId) {
     return await this.db.prepare(`
       SELECT * FROM customer_requests
-      WHERE id = ? OR request_id = ? OR UPPER(request_id) = ?
+      WHERE CAST(id AS TEXT) = ? OR request_id = ? OR UPPER(request_id) = ?
     `).get(idOrRequestId, String(idOrRequestId), String(idOrRequestId).toUpperCase()) || null;
   }
 
@@ -39,7 +39,10 @@ class PostgresCustomerRequestRepo extends PostgresBaseRepository {
     const createTx = this.db.transaction(async function() {
       const lastRow = await this.db.prepare('SELECT MAX(id) as max_id FROM customer_requests').get();
       const nextId = (lastRow?.max_id || 0) + 1;
-      const requestId = `REQ-2026-${String(nextId).padStart(6, '0')}`;
+      // The year was hardcoded to 2026, so every request created from 2027
+      // onwards would still have been stamped REQ-2026-. nextId is a global
+      // sequence, so ids stay unique across the year boundary regardless.
+      const requestId = `REQ-${new Date().getFullYear()}-${String(nextId).padStart(6, '0')}`;
 
       const stmt = this.db.prepare(`
         INSERT INTO customer_requests (
@@ -247,7 +250,7 @@ class PostgresCustomerRequestRepo extends PostgresBaseRepository {
     return await this.db.prepare(`
       SELECT id, product_id, title, price, old_price, brand, warranty,
              (SELECT image_path FROM product_images WHERE product_id = products.id AND is_primary = 1 LIMIT 1) as primary_image
-      FROM products WHERE id = ? OR product_id = ?
+      FROM products WHERE CAST(id AS TEXT) = ? OR product_id = ?
     `).get(entityId, entityId) || null;
   }
 
@@ -258,7 +261,7 @@ class PostgresCustomerRequestRepo extends PostgresBaseRepository {
    */
   async findLinkedOrder(entityId) {
     return await this.db.prepare(`
-      SELECT id, order_id, status, total, currency, created_at FROM orders WHERE id = ? OR order_id = ?
+      SELECT id, order_id, status, total, currency, created_at FROM orders WHERE CAST(id AS TEXT) = ? OR order_id = ?
     `).get(entityId, entityId) || null;
   }
 

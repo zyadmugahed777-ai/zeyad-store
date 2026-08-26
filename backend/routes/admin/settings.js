@@ -69,7 +69,7 @@ router.post('/', upload.fields([{ name: 'site_logo', maxCount: 1 }, { name: 'sit
     await settingsRepo.bulkUpsert(entriesToUpsert);
 
     await logAction(req.session.admin.id, 'UPDATE', 'settings', 'site', payload, oldSettings, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم حفظ الإعدادات بنجاح');
     res.redirect('/admin/settings');
   } catch (error) {

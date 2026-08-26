@@ -181,7 +181,7 @@ class PostgresOrderRepo extends PostgresBaseRepository {
              c.district as customer_district, c.address_detail as customer_address
       FROM orders o
       LEFT JOIN customers c ON o.customer_id = c.id
-      WHERE o.order_id = ? OR o.id = ? OR UPPER(o.order_id) = ?
+      WHERE o.order_id = ? OR CAST(o.id AS TEXT) = ? OR UPPER(o.order_id) = ?
     `).get(
       String(orderIdStr),
       isNaN(Number(orderIdStr)) ? 0 : Number(orderIdStr),

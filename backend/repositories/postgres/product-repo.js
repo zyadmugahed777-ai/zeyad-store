@@ -187,12 +187,12 @@ class PostgresProductRepo extends PostgresBaseRepository {
     let params = [];
 
     if (category) {
-      where.push('(p.category_id = ? OR c.name_ar = ? OR c.slug = ?)');
+      where.push('(CAST(p.category_id AS TEXT) = ? OR c.name_ar = ? OR c.slug = ?)');
       params.push(category, category, category);
     }
 
     if (department) {
-      where.push('(p.department_id = ? OR d.name_ar = ? OR d.slug = ?)');
+      where.push('(CAST(p.department_id AS TEXT) = ? OR d.name_ar = ? OR d.slug = ?)');
       params.push(department, department, department);
     }
 
@@ -705,7 +705,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
    */
   async checkStock(productId) {
     return await this.db.prepare(
-      'SELECT id, is_active, stock_status, stock_quantity FROM products WHERE id = ? OR product_id = ?'
+      'SELECT id, is_active, stock_status, stock_quantity FROM products WHERE CAST(id AS TEXT) = ? OR product_id = ?'
     ).get(productId, String(productId));
   }
 
@@ -1014,7 +1014,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
       SELECT p.*, c.name_ar as category_name
       FROM products p
       LEFT JOIN categories c ON c.id = p.category_id
-      WHERE (p.product_id = ? OR p.id = ? OR p.sku = ?) AND p.is_active = 1
+      WHERE (p.product_id = ? OR CAST(p.id AS TEXT) = ? OR p.sku = ?) AND p.is_active = 1
     `).get(pStr, pStr, pStr);
 
     if (!product) return null;
@@ -1039,7 +1039,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
       SELECT p.*, c.name_ar as category_name
       FROM products p
       LEFT JOIN categories c ON c.id = p.category_id
-      WHERE (p.product_id IN (${placeholders}) OR p.id IN (${placeholders})) AND p.is_active = 1
+      WHERE (p.product_id IN (${placeholders}) OR CAST(p.id AS TEXT) IN (${placeholders})) AND p.is_active = 1
     `).all(...ids, ...ids);
 
     return Promise.all(products.map(async (p) => {

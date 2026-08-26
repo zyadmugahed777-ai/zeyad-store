@@ -168,14 +168,14 @@ class ProductService {
   async createProduct(productData, images = [], specs = [], faqs = [], colors = []) {
     const createdId = await this.repo.create(productData, images, specs, faqs, colors);
     this.invalidateSearchCache();
-    this.syncStaticCache();
+    await this.syncStaticCache();
     return await this.getProductById(createdId);
   }
 
   async updateProduct(id, productData, newImages = null, specs = null, faqs = null, colors = null) {
     await this.repo.update(id, productData, newImages, specs, faqs, colors);
     this.invalidateSearchCache();
-    this.syncStaticCache();
+    await this.syncStaticCache();
     return await this.getProductById(id);
   }
 
@@ -185,7 +185,7 @@ class ProductService {
 
     await this.repo.setPrimaryImage(p.id, imageId);
     this.invalidateSearchCache();
-    this.syncStaticCache();
+    await this.syncStaticCache();
     return await this.getProductById(p.id);
   }
 
@@ -211,14 +211,14 @@ class ProductService {
     }
 
     this.invalidateSearchCache();
-    this.syncStaticCache();
+    await this.syncStaticCache();
     return await this.getProductById(p.id);
   }
 
   async deleteProduct(id) {
     await this.repo.archive(id);
     this.invalidateSearchCache();
-    this.syncStaticCache();
+    await this.syncStaticCache();
     return true;
   }
 
@@ -231,11 +231,15 @@ class ProductService {
     return { available: true, product };
   }
 
-  syncStaticCache() {
+  // Was synchronous while calling the async syncFrontend() without awaiting,
+  // so the try/catch could never actually catch a sync failure and callers had
+  // no way to know whether the static frontend cache had been rebuilt.
+  async syncStaticCache() {
     try {
-      syncFrontend();
+      return await syncFrontend();
     } catch (err) {
       console.error('Failed to sync static cache:', err.message);
+      return false;
     }
   }
 

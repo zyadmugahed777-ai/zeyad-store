@@ -1,11 +1,19 @@
+const crypto = require('crypto');
 const { getRepositories } = require('../../repositories');
 const { logActionAudit } = require('./audit-service');
 
 function generateRequestId() {
   const now = new Date();
   const y = now.getFullYear();
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `REQ-${y}-${rand}`;
+  // Was `1000 + Math.random() * 9000` -- 9000 possible ids per year from a
+  // non-cryptographic PRNG. ai_customer_requests.request_id carries a UNIQUE
+  // index, so by the birthday bound a collision (and therefore a hard insert
+  // failure on a customer's support ticket) became more likely than not at
+  // around 112 tickets in a year. Six crypto-random digits matches the format
+  // the sibling generator in customer-request-repo.js already produces and
+  // widens the space 100x.
+  const rand = crypto.randomInt(0, 1000000);
+  return `REQ-${y}-${String(rand).padStart(6, '0')}`;
 }
 
 const STATUS_LABELS_AR = {

@@ -86,7 +86,7 @@ router.post('/create', upload.single('image'), async (req, res) => {
     const created = await repos.banners.create(banner);
 
     await logAction(req.session.admin.id, 'CREATE', 'banners', created.id, banner, null, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم إنشاء البنر بنجاح');
     res.redirect('/admin/banners');
   } catch (error) {
@@ -133,7 +133,7 @@ router.post('/:id/edit', upload.single('image'), async (req, res) => {
     await repos.banners.update(req.params.id, banner);
 
     await logAction(req.session.admin.id, 'UPDATE', 'banners', req.params.id, banner, oldBanner, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم تحديث البنر بنجاح');
     res.redirect('/admin/banners');
   } catch (error) {
@@ -155,7 +155,7 @@ router.post('/bulk', async (req, res) => {
     await repos.banners.bulkAction(action, ids);
 
     await logAction(req.session.admin.id, `BULK_${action.toUpperCase()}`, 'banners', ids.join(','), { ids }, null, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم تنفيذ العملية الجماعية');
     res.redirect('/admin/banners');
   } catch (error) {
@@ -170,7 +170,7 @@ router.post('/sort', async (req, res) => {
     const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
     await repos.banners.updateSortOrder(ids);
     await logAction(req.session.admin.id, 'SORT', 'banners', 'bulk', { ids }, null, req.ip);
-    syncFrontend();
+    await syncFrontend();
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
@@ -183,7 +183,7 @@ router.post('/:id/delete', async (req, res) => {
     const oldBanner = await repos.banners.findById(req.params.id);
     await repos.banners.delete(req.params.id);
     await logAction(req.session.admin.id, 'DELETE', 'banners', req.params.id, null, oldBanner, req.ip);
-    syncFrontend();
+    await syncFrontend();
     setFlash(req, 'success', 'تم حذف البنر');
     res.redirect('/admin/banners');
   } catch (error) {
