@@ -154,6 +154,94 @@ PARTIAL — only the safe, non-structural item applied. Commit `7a9cbca`.
 
 **Recommended order for whoever runs Wave 12 to completion with real DB access**: (1) start the server against the live PostgreSQL instance and confirm it boots and admin login works; (2) re-apply the `initDatabase()` gating from this wave's notes and confirm sessions/login still work; (3) run the full `backend/tests/` suite (after the Wave 13 rewrite of the stale sync-style tests) against a scratch database; (4) only then consider removing the `sqlite/` repo tree and `better-sqlite3` dependency, one commit at a time, with the app re-verified booting after each.
 
+## Wave 13 — Final verification against a live PostgreSQL instance
+
+DONE, commits `3b45f8c`, `3769aab`. This is the first wave in the whole session executed with **real database access** — a local PostgreSQL 18 instance on `127.0.0.1:5433` (database `zeyad_shadow`, user `zfb_shadow_user`, schema loaded from `backend/db/postgres-schema.sql`, 73 tables). Every earlier wave was verified by static analysis and mock-pool simulation only; the plan's own note at the end of Wave 7 named this wave as the place to finally prove that work. Running the server for real immediately surfaced two entirely new bug classes that no amount of `node --check` could have found.
+
+### W13-T1 (DONE, new bug class, missed by every previous wave) — integer literals written positionally into `VALUES(...)`
+
+**Root cause.** PostgreSQL applies no implicit `integer -> boolean` cast to a *literal* inside a query string. A bound `?` parameter is fine — node-postgres sends it as text and the server coerces it against the target column type — but a bare `1` sitting in `VALUES (?, ?, 1, ?)` is typed `integer` and the whole INSERT dies with `column "x" is of type boolean but expression is of type integer`.
+
+Wave 1's `translateSqliteToPg()` in `postgres-base-repository.js` does handle boolean columns, but only in the **comparison** shape (`is_active = 1` -> `is_active = TRUE`, for all 13 BOOLEAN columns). It never inspected positional values, so this entire class of INSERT slipped through Waves 1–12 untouched.
+
+**Evidence (proven, not asserted).** Reproduced directly against the live instance:
+
+- negative control — `INSERT ... VALUES (..., 0, ...)` into `ai_order_drafts.is_confirmed` -> `ERROR: column "is_confirmed" is of type boolean but expression is of type integer`
+- positive control — the same INSERT with `FALSE` clears type-checking (fails only on an unrelated NOT NULL, and the DETAIL line shows the boolean was accepted as `f`)
+- bound-parameter control — the same INSERT with `$2 = '0'` also clears type-checking, confirming `?` placeholders were never the problem
+
+**Sweep method.** Rather than grepping for `0`/`1` (which collides with ordinary integer columns like `quantity` and `used_count`), wrote a scanner that parses `postgres-schema.sql` into a `table -> {boolean columns}` map, then for each INSERT maps its column list onto its VALUES list *positionally* and flags only integer literals that actually land on a boolean column. Accounting across all 39 files under `backend/repositories/postgres/`: 85 real INSERT statements, of which 83 are `INSERT..VALUES` (all with matching column/value arity, so every one parsed correctly) and 2 are `INSERT..SELECT`/metadata forms reviewed by hand — `ai_tasks` (no boolean columns at all) and `cms_elements` (passes `is_visible` as a bound `?`, safe). The scanner reports exactly 4 sites against the pre-fix tree and **0** after the fix; re-run across `services/`, `routes/`, `middleware/`, `tools/` and `utils/` it reports 0 there too, so the class is closed backend-wide.
+
+**Fixed** (literal replaced with `TRUE`/`FALSE` in the SQL text):
+
+- `ai/najm-settings-repo.js` — `insertInstructions`, `is_active` `1` -> `TRUE`
+- `ai/admin-ai-provider-repo.js` — `insertSystemInstruction`, `is_active` `1` -> `TRUE`
+- `ai/najm-order-drafts-repo.js` — `createDraft`, `is_confirmed` `0` -> `FALSE`
+- `coupon-repo.js` — `create()`, `is_active` `1` -> `TRUE`
+
+**Impact.** `createDraft` failed on *every* call, which disabled Najm's "prepare an order draft" feature outright — the exact feature Wave 9 spent four tasks hardening. Coupon creation was likewise dead on PostgreSQL.
+
+**Verified live**: `najmDrafts.createDraft()` now inserts and reads back with `is_confirmed === false`; `coupons.create()` returns a row with `is_active === true`; both AI instruction inserts land with `is_active === true`.
+
+### W13-T2 (DONE, second new bug class) — async self-calls the sync->async migration left un-awaited
+
+**Root cause.** The SQLite->PostgreSQL migration made every repository method `async`, but a number of *internal* self-calls kept their old synchronous shape. The call then evaluates to a Promise, which is always truthy, so the guard beneath it can never fire and every field read off it is `undefined`:
+
+```js
+const current = this.findById(id);   // Promise, never null
+if (!current) return false;          // dead branch
+...
+data.title !== undefined ? data.title : current.title   // undefined -> written as NULL
+```
+
+A partial update therefore **wipes every field the caller did not supply** instead of preserving it, and the not-found path silently updates nothing rather than returning `false`. This is a data-corruption bug, not merely a correctness wart.
+
+The first instance was found in `coupon-repo.update()` while chasing W13-T1 on the live database. Swept all 78 files under `backend/repositories/` for `this.<m>(...)` where `<m>` is declared `async` in the same file and the call site carries no `await`, `return`, or Promise combinator in front of it — 6 more, all genuine. Post-fix sweep: 0 remaining.
+
+**Fixed:**
+
+- `coupon-repo.js:161` — `update()`, missing `await` on `findById` (committed with W13-T1)
+- `address-repo.js:127` — `update()`, missing `await` on `findById`
+- `delivery-repo.js:107` — `updatePolicy()`, missing `await` on `findPolicyById`
+- `delivery-repo.js:159` — `togglePolicy()`, missing `await` on `findPolicyById`
+- `delivery-repo.js:207` — `toggleProvince()`, missing `await` on `findProvinceById`
+- `cms-repo.js:145` — `saveDraftElement()`, missing `await` on `getElementDraft`
+- `ai/admin-ai-conversations-repo.js:75` — fire-and-forget `this.touch()`
+
+**Two of these were outright feature breakage, not just field loss:**
+
+- `togglePolicy`/`toggleProvince` read `current.is_active` off a Promise, which is `undefined` -> falsy -> `newStatus` was **always** `1`. The admin toggles could turn a delivery policy or province *on* but never *off*.
+- `saveDraftElement` always took the `existing` branch with `existing.id === undefined`, so `WHERE id = undefined` matched nothing: new CMS elements were never inserted and edits were never saved. Note this sits directly on top of the transaction fix Wave 8 applied to `cms-service.saveDraftElement` — the transaction was correct, but the write inside it did nothing.
+
+**Verified live**: `togglePolicy` now sequences `0 -> 1 -> 0` and `toggleProvince` `0 -> 1` (pre-fix both were pinned at `1`); `saveDraftElement` inserts then updates in place leaving exactly one row (`hello` -> `world`); partial `coupons.update({discount_value:25})` leaves `notes`/`min_order`/`max_uses`/`scope` intact; partial `addresses.update({title})` leaves `city`/`street` intact.
+
+### W13-T3 (DONE) — `BIGINT`/`int8` deserialized as a string, breaking every `COUNT(*)` comparison
+
+Wave 1 registered `pg.types.setTypeParser(1700, parseFloat)` for `NUMERIC`. `BIGINT`/`int8` (OID 20) has the identical string-by-default behaviour, for the same precision-loss reason — and **every `COUNT(*)` result is int8**. So `count` came back as the string `"0"`, and `ensureDefaultAdmin()`'s strict `if (count === 0)` never matched: a fresh database could never bootstrap its first admin account.
+
+Registered a parser for OID 20 in `config/pg-database.js`. Row counts in this store are nowhere near `Number.MAX_SAFE_INTEGER`, so parsing to a JS number is safe.
+
+**Verified live**: `countAdminUsersTotal()` now returns `0` with `typeof === 'number'`, `count === 0` evaluates `true`, and `ensureDefaultAdmin()` runs through to create the admin row (`is_active` stored as `true`, confirming bound integer params coerce correctly).
+
+### W13-T4 (DONE) — live server run
+
+Started `backend/server.js` against the shadow instance (`.env` already points at `127.0.0.1:5433`, `NODE_ENV=development`). Server boots, `GET /` returns 200 and renders the storefront with real product data out of PostgreSQL, `GET /api/products` 200, `/admin` correctly 302s to login. No 5xx responses and **no boolean-type or type-coercion errors anywhere in the request log** — which is the first time the app has been observed serving real traffic on PostgreSQL in this session. Browser console: no errors.
+
+This also satisfies step (1) of Wave 12's "recommended order for whoever runs Wave 12 to completion with real DB access" — the app is now proven to boot and serve against live PostgreSQL, so W12-T2's deferred `initDatabase()` gating is unblocked for a follow-up session.
+
+### W13-T5 (findings, deliberately NOT fixed — need an operator decision)
+
+- **A fresh PostgreSQL database still cannot bootstrap its first admin.** With W13-T3 fixed, `ensureDefaultAdmin()` now correctly *runs*, but then fails on `fk_admin_users_role_id_1`: it hardcodes `role_id: 1`, and nothing ever seeds the `roles` table on PostgreSQL. `postgres-schema.sql` contains **zero** INSERT statements (pure DDL), and `db/seed.sql` — which seeds categories/branches/settings but *no* roles — is only ever loaded by `config/database.js`, the SQLite path. Fixing this means either seeding `roles` for PostgreSQL or changing how the bootstrap admin gets its role, and `rbac.js` maps permissions by **role name** (`'Super Admin'` -> `['*']`), so the seeded name decides what the first admin can do. That is an authorization-semantics decision, not a bug fix, so it is flagged rather than guessed at. (Worked around in the shadow DB only, by seeding `roles(1,'Super Admin')`, to unblock verification.)
+- **`backend/tests/test-http-routes.js` case 6 fails (403), and it is a stale test fixture, not a regression.** The test's mock session sets `role`/`permissions`, but `middleware/rbac.js` reads `req.session.admin.role_name` — so `rolePermissions[undefined]` is `[]` and the check 403s. Confirmed the *real* `loginAdmin()` does set `role_name`, matching rbac, so production authorization is consistent and only the fixture is wrong. The other 8 cases in that file pass. Left alone because rewriting the stale sync-style tests is its own named task.
+- **`npm test` in `backend/package.json` points at `tests/run-tests.js`, which does not exist.** The individual `tests/test-*.js` files are runnable directly.
+- **`GET /404.html` logs `ENOENT`** on unmatched routes — cosmetic, pre-existing, unrelated to this wave.
+
+### Wave 13 verification summary
+
+A 10-check harness driving the **real repository bundle from the real factory** (not hand-written SQL) against the live instance: **10/10 passing**. Covers all four boolean-literal INSERTs, all the un-awaited-self-call fixes that have reachable data, and the BIGINT parser. The scanners for both new bug classes report 0 remaining occurrences across the whole backend.
+
+**What this wave changes about confidence in Waves 1–12**: their fixes are now exercised against a real PostgreSQL server rather than a mock pool, and the app demonstrably serves traffic. But note the lesson — two whole bug classes survived twelve waves of static analysis and were found within minutes of running the thing for real. Any remaining "verified by inspection" claim in this document should be treated as provisional until exercised the same way.
+
 ## Later waves
 
 Detailed specs for Waves 6-13 will be appended here immediately before each wave starts, following the same root-cause-first process documented in `MASTER-IMPLEMENTATION-PLAN.md`. Reference the relevant audit doc (`BACKEND-AUDIT.md`, `ADMIN-AUDIT.md`, `MEDIA-AUDIT.md`, `NAJM-AUDIT.md`, `SQLITE-LEGACY-AUDIT.md`) for the current known findings feeding each wave — do not re-derive them from scratch.
