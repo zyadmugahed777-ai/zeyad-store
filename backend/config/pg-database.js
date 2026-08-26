@@ -17,6 +17,16 @@ const path = require('path');
 // string concatenation with `+` against these values.
 types.setTypeParser(1700, (val) => (val === null ? null : parseFloat(val)));
 
+// BIGINT/int8 (OID 20) -- notably every COUNT(*) result -- has the exact
+// same string-by-default problem, for the exact same reason (avoiding
+// silent precision loss above Number.MAX_SAFE_INTEGER). Found live: with
+// only the NUMERIC parser registered, ensureDefaultAdmin()'s
+// `if (count === 0)` compared the number 0 against the string "0" and
+// never matched, so a fresh database could never bootstrap its first
+// admin account. This store's row counts are nowhere near the safe-integer
+// ceiling, so parsing to a JS number is safe.
+types.setTypeParser(20, (val) => (val === null ? null : parseInt(val, 10)));
+
 let pool = null;
 
 function getPgConfig() {

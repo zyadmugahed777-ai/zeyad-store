@@ -82,7 +82,7 @@ class AdminAiProviderRepo {
   async insertSystemInstruction(body, version, updatedBy) {
     return await this.db.prepare(`
       INSERT INTO ai_system_instructions (body, version, is_active, updated_by)
-      VALUES (?, ?, 1, ?)
+      VALUES (?, ?, TRUE, ?)
     `).run(body, version, updatedBy || null);
   }
 }

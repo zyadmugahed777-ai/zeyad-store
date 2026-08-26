@@ -72,7 +72,7 @@ class NajmSettingsRepo {
         agent_identity, core_instructions, tone_and_style, sales_policy,
         pricing_policy, orders_and_reservation_policy, human_handoff_policy,
         tool_rules, vision_rules, full_prompt, version, is_active, updated_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)
     `).run(
       sections.agent_identity,
       sections.core_instructions,

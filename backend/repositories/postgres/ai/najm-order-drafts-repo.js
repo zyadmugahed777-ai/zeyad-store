@@ -23,7 +23,7 @@ class NajmOrderDraftsRepo {
         draft_token, idempotency_key, session_id,
         customer_payload, items_payload, subtotal,
         shipping_fee, total, is_confirmed, expires_at, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NOW())
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, FALSE, ?, NOW())
     `).run(
       draftToken,
       idempotencyKey,

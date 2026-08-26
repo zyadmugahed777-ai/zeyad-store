@@ -127,7 +127,7 @@ class PostgresCouponRepo extends PostgresBaseRepository {
         source_type, source_id, created_by, notes, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, 0,
-        COALESCE(?, NOW()), ?, 1, ?, ?, ?,
+        COALESCE(?, NOW()), ?, TRUE, ?, ?, ?,
         ?, ?, ?, ?, NOW(), NOW()
       )
     `);
@@ -159,7 +159,7 @@ class PostgresCouponRepo extends PostgresBaseRepository {
    * @returns {boolean}
    */
   async update(id, data) {
-    const current = this.findById(id);
+    const current = await this.findById(id);
     if (!current) return false;
 
     const res = await this.db.prepare(`
