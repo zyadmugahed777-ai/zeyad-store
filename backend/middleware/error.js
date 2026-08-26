@@ -39,7 +39,7 @@ function errorHandler(err, req, res, next) {
       message: err.message || 'حدث خطأ أثناء معالجة الطلب',
       error: err.message,
       status,
-      stack: err.stack || ''
+      stack: process.env.NODE_ENV === 'development' ? (err.stack || '') : ''
     });
   }
 

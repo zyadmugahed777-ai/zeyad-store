@@ -5,7 +5,7 @@ const { normalizePhone } = require('../../utils/helpers');
 /**
  * Login or Quick Register Customer (No password / OTP required)
  */
-router.post('/login', (req, res, next) => {
+router.post('/login', async (req, res, next) => {
   try {
     const { customers: customerRepo } = getRepositories();
     const { name, phone, email, city, address } = req.body;
@@ -21,11 +21,11 @@ router.post('/login', (req, res, next) => {
     const lastName = nameParts.slice(1).join(' ') || '';
 
     // Check if customer exists
-    let customer = customerRepo.findByPhone(cleanPhone);
+    let customer = await customerRepo.findByPhone(cleanPhone);
 
     if (!customer) {
       // Create new customer
-      const newId = customerRepo.create({
+      const newId = await customerRepo.create({
         first_name: firstName,
         last_name: lastName,
         phone: cleanPhone,
@@ -34,10 +34,10 @@ router.post('/login', (req, res, next) => {
         address_detail: address || ''
       });
 
-      customer = customerRepo.findById(newId);
+      customer = await customerRepo.findById(newId);
     } else if (name || email || city || address) {
       // Update customer info if provided
-      customerRepo.update(customer.id, {
+      await customerRepo.update(customer.id, {
         first_name: firstName || customer.first_name,
         last_name: lastName || customer.last_name,
         email: email !== undefined ? email : customer.email,
@@ -45,7 +45,7 @@ router.post('/login', (req, res, next) => {
         address_detail: address !== undefined ? address : customer.address_detail
       });
 
-      customer = customerRepo.findById(customer.id);
+      customer = await customerRepo.findById(customer.id);
     }
 
     req.session.customer = {
@@ -80,16 +80,16 @@ router.post('/register', (req, res, next) => {
 /**
  * Get current logged in customer
  */
-router.get('/me', (req, res, next) => {
+router.get('/me', async (req, res, next) => {
   try {
     const { customers: customerRepo } = getRepositories();
     const phone = req.query.phone || req.session.customer?.phone;
-    
+
     if (!phone) {
       return res.json({ success: true, data: null });
     }
 
-    const customer = customerRepo.findByPhone(normalizePhone(phone));
+    const customer = await customerRepo.findByPhone(normalizePhone(phone));
     if (!customer) {
       return res.json({ success: true, data: null });
     }
@@ -117,7 +117,7 @@ router.get('/me', (req, res, next) => {
 /**
  * Update Customer Profile
  */
-router.post('/profile', (req, res, next) => {
+router.post('/profile', async (req, res, next) => {
   try {
     const { customers: customerRepo } = getRepositories();
     const { phone, firstName, lastName, email, city, district, addressDetail } = req.body;
@@ -127,7 +127,7 @@ router.post('/profile', (req, res, next) => {
       return res.status(400).json({ success: false, error: 'تعذر العثور على حساب المستخدم' });
     }
 
-    customerRepo.updateByPhone(cleanPhone, {
+    await customerRepo.updateByPhone(cleanPhone, {
       first_name: firstName || '',
       last_name: lastName || '',
       email: email || '',
@@ -136,7 +136,7 @@ router.post('/profile', (req, res, next) => {
       address_detail: addressDetail || ''
     });
 
-    const updated = customerRepo.findByPhone(cleanPhone);
+    const updated = await customerRepo.findByPhone(cleanPhone);
     const profile = {
       id: updated.id,
       name: `${updated.first_name || ''} ${updated.last_name || ''}`.trim(),
