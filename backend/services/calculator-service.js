@@ -11,7 +11,7 @@ const { getRepositories } = require('../repositories');
 class CalculatorService {
   constructor() {}
 
-  calculateSolar({ dailyConsumptionKwh = 10, backupHours = 8, systemType = 'hybrid', currency = 'SAR' }) {
+  async calculateSolar({ dailyConsumptionKwh = 10, backupHours = 8, systemType = 'hybrid', currency = 'SAR' }) {
     const repos = getRepositories();
     const consumption = Math.max(1, parseFloat(dailyConsumptionKwh) || 10);
     const backup = Math.max(2, parseFloat(backupHours) || 8);
@@ -39,10 +39,10 @@ class CalculatorService {
     const estimatedTotalSar = (panelsCount * panelPriceSar) + (batteryCount200Ah * batteryPriceSar) + inverterPriceSar + accessoriesAndInstallSar;
 
     const targetCurrency = currencyService.normalizeCurrency(currency);
-    const estimatedTotal = currencyService.convertPrice(estimatedTotalSar, targetCurrency);
+    const estimatedTotal = await currencyService.convertPrice(estimatedTotalSar, targetCurrency);
 
     // Fetch related products from solar department via repository
-    const recommendedProducts = repos.products.findSolarRecommendations(3);
+    const recommendedProducts = await repos.products.findSolarRecommendations(3);
 
     return {
       success: true,
@@ -63,7 +63,7 @@ class CalculatorService {
     };
   }
 
-  calculateMajlis({ lengthMeters = 5, widthMeters = 4, fabricQuality = 'luxury', woodType = 'premium', currency = 'SAR' }) {
+  async calculateMajlis({ lengthMeters = 5, widthMeters = 4, fabricQuality = 'luxury', woodType = 'premium', currency = 'SAR' }) {
     const length = Math.max(2, parseFloat(lengthMeters) || 5);
     const width = Math.max(2, parseFloat(widthMeters) || 4);
 
@@ -79,7 +79,7 @@ class CalculatorService {
 
     const estimatedTotalSar = totalRunningMeters * baseRatePerMeterSar;
     const targetCurrency = currencyService.normalizeCurrency(currency);
-    const estimatedTotal = currencyService.convertPrice(estimatedTotalSar, targetCurrency);
+    const estimatedTotal = await currencyService.convertPrice(estimatedTotalSar, targetCurrency);
 
     return {
       success: true,
@@ -98,7 +98,7 @@ class CalculatorService {
     };
   }
 
-  calculateKitchen({ lengthMeters = 4, material = 'aluminum', currency = 'SAR' }) {
+  async calculateKitchen({ lengthMeters = 4, material = 'aluminum', currency = 'SAR' }) {
     const length = Math.max(2, parseFloat(lengthMeters) || 4);
 
     // Rate per meter in SAR
@@ -109,7 +109,7 @@ class CalculatorService {
 
     const estimatedTotalSar = length * ratePerMeterSar;
     const targetCurrency = currencyService.normalizeCurrency(currency);
-    const estimatedTotal = currencyService.convertPrice(estimatedTotalSar, targetCurrency);
+    const estimatedTotal = await currencyService.convertPrice(estimatedTotalSar, targetCurrency);
 
     return {
       success: true,

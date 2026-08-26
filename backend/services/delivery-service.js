@@ -128,9 +128,9 @@ class DeliveryService {
     const maxPriceYer = Number(data.max_price_yer || 0);
     const fixedPriceYer = Number(data.fixed_price_yer || 0);
 
-    const minPriceSar = Number(data.min_price_sar ?? (minPriceYer > 0 ? currencyService.convertToSar(minPriceYer, 'YER') : 0));
-    const maxPriceSar = Number(data.max_price_sar ?? (maxPriceYer > 0 ? currencyService.convertToSar(maxPriceYer, 'YER') : 0));
-    const fixedPriceSar = Number(data.fixed_price_sar ?? (fixedPriceYer > 0 ? currencyService.convertToSar(fixedPriceYer, 'YER') : 0));
+    const minPriceSar = Number(data.min_price_sar ?? (minPriceYer > 0 ? await currencyService.convertToSar(minPriceYer, 'YER') : 0));
+    const maxPriceSar = Number(data.max_price_sar ?? (maxPriceYer > 0 ? await currencyService.convertToSar(maxPriceYer, 'YER') : 0));
+    const fixedPriceSar = Number(data.fixed_price_sar ?? (fixedPriceYer > 0 ? await currencyService.convertToSar(fixedPriceYer, 'YER') : 0));
 
     const newId = await this.repo.createPolicy({
       code: cleanCode,
@@ -181,9 +181,9 @@ class DeliveryService {
     const maxPriceYer = Number(data.max_price_yer ?? data.maxPriceYer ?? existing.max_price_yer);
     const fixedPriceYer = Number(data.fixed_price_yer ?? data.fixedPriceYer ?? existing.fixed_price_yer);
 
-    const minPriceSar = Number(data.min_price_sar ?? (minPriceYer > 0 ? currencyService.convertToSar(minPriceYer, 'YER') : 0));
-    const maxPriceSar = Number(data.max_price_sar ?? (maxPriceYer > 0 ? currencyService.convertToSar(maxPriceYer, 'YER') : 0));
-    const fixedPriceSar = Number(data.fixed_price_sar ?? (fixedPriceYer > 0 ? currencyService.convertToSar(fixedPriceYer, 'YER') : 0));
+    const minPriceSar = Number(data.min_price_sar ?? (minPriceYer > 0 ? await currencyService.convertToSar(minPriceYer, 'YER') : 0));
+    const maxPriceSar = Number(data.max_price_sar ?? (maxPriceYer > 0 ? await currencyService.convertToSar(maxPriceYer, 'YER') : 0));
+    const fixedPriceSar = Number(data.fixed_price_sar ?? (fixedPriceYer > 0 ? await currencyService.convertToSar(fixedPriceYer, 'YER') : 0));
 
     await this.repo.updatePolicy(id, {
       name_ar: nameAr,
@@ -362,7 +362,7 @@ class DeliveryService {
       const itCatName = String(it.categoryName || it.category_name || it.category || '').toLowerCase();
       const isFurnitureCat = catSlug.includes('furniture') || catSlug.includes('bedroom') || catName.includes('أثاث') || catName.includes('غرف') || catName.includes('نوم') || itCatName.includes('غرف') || itCatName.includes('أثاث') || itCatName.includes('bedroom') || itCatName.includes('furniture');
 
-      const requiresInst = (dbProd.requires_installation === 1 || it.requires_installation === 1 || it.requires_installation === true || isFurnitureCat) ? 1 : 0;
+      const requiresInst = (dbProd.requires_installation === 1 || dbProd.requires_installation === true || it.requires_installation === 1 || it.requires_installation === true || isFurnitureCat) ? 1 : 0;
       const instFeeSar = Number(dbProd.installation_fee_sar || it.installation_fee_sar || 0);
 
       if (policyType === 'quote_after_confirmation' || it.delivery_policy_type === 'quote_after_confirmation') {
@@ -398,14 +398,14 @@ class DeliveryService {
 
     if (hasBedroomOrFurniture) {
       serviceType = 'delivery_and_installation';
-      matchedPolicy = this.getPolicyByCode(zone === 'sana_a' ? 'bedroom_sana_a' : 'bedroom_provinces');
+      matchedPolicy = await this.getPolicyByCode(zone === 'sana_a' ? 'bedroom_sana_a' : 'bedroom_provinces');
     } else {
-      matchedPolicy = this.getPolicyByCode(zone === 'sana_a' ? 'household_sana_a' : 'household_provinces');
+      matchedPolicy = await this.getPolicyByCode(zone === 'sana_a' ? 'household_sana_a' : 'household_provinces');
     }
 
     // Fallback to generic zone policy if specific code not found
     if (!matchedPolicy) {
-      matchedPolicy = this.getPolicyByCode(zone === 'sana_a' ? 'general_sana_a' : 'general_provinces') || {
+      matchedPolicy = (await this.getPolicyByCode(zone === 'sana_a' ? 'general_sana_a' : 'general_provinces')) || {
         min_price_yer: zone === 'sana_a' ? 1000 : 3000,
         max_price_yer: zone === 'sana_a' ? 2000 : 6000,
         min_price_sar: zone === 'sana_a' ? 7.14 : 21.43,
@@ -417,8 +417,8 @@ class DeliveryService {
     // Min / Max ranges
     const minPriceYer = Number(matchedPolicy.min_price_yer || 0);
     const maxPriceYer = Number(matchedPolicy.max_price_yer || 0);
-    const minPriceSar = Number(matchedPolicy.min_price_sar || (minPriceYer > 0 ? currencyService.convertToSar(minPriceYer, 'YER') : 0));
-    const maxPriceSar = Number(matchedPolicy.max_price_sar || (maxPriceYer > 0 ? currencyService.convertToSar(maxPriceYer, 'YER') : 0));
+    const minPriceSar = Number(matchedPolicy.min_price_sar || (minPriceYer > 0 ? await currencyService.convertToSar(minPriceYer, 'YER') : 0));
+    const maxPriceSar = Number(matchedPolicy.max_price_sar || (maxPriceYer > 0 ? await currencyService.convertToSar(maxPriceYer, 'YER') : 0));
 
     // Build user-facing delivery text
     let deliveryText = '';
@@ -446,7 +446,7 @@ class DeliveryService {
     } else if (hasInstallationRequired && totalSeparateInstallationSar > 0) {
       installationStatus = 'separate';
       installationFeeSar = totalSeparateInstallationSar;
-      const instDisplay = currencyService.convertPrice(installationFeeSar, targetCurrency);
+      const instDisplay = await currencyService.convertPrice(installationFeeSar, targetCurrency);
       installationText = `رسوم التركيب: ${instDisplay.toLocaleString('ar-SA')} ${targetCurrency === 'YER' ? 'ر.ي' : 'ر.س'}`;
     }
 
@@ -460,8 +460,8 @@ class DeliveryService {
       isCouponFreeShipping = true;
     }
 
-    const deliveryFeeDisplay = currencyService.convertPrice(deliveryFeeSar, targetCurrency);
-    const installationFeeDisplay = currencyService.convertPrice(installationFeeSar, targetCurrency);
+    const deliveryFeeDisplay = await currencyService.convertPrice(deliveryFeeSar, targetCurrency);
+    const installationFeeDisplay = await currencyService.convertPrice(installationFeeSar, targetCurrency);
 
     return {
       delivery_status: deliveryStatus,
@@ -488,9 +488,9 @@ class DeliveryService {
   /**
    * Structured Public Delivery Information for /delivery.html
    */
-  getPublicDeliveryInfo() {
-    const policies = this.getPolicies({ activeOnly: true });
-    const provinces = this.getProvinces(true);
+  async getPublicDeliveryInfo() {
+    const policies = await this.getPolicies({ activeOnly: true });
+    const provinces = await this.getProvinces(true);
 
     const sanaaPolicies = policies.filter(p => p.zone_scope === 'sana_a' || p.zone_scope === 'all');
     const provincePolicies = policies.filter(p => p.zone_scope === 'provinces' || p.zone_scope === 'all');
@@ -528,7 +528,7 @@ class DeliveryService {
   /**
    * Real-time Najm AI Delivery Knowledge Assistant
    */
-  getNajmDeliveryAnswer(query = '', context = {}) {
+  async getNajmDeliveryAnswer(query = '', context = {}) {
     const norm = this.normalizeArabic(query);
     const city = context.city || (norm.includes('صنعا') ? 'صنعاء' : (norm.includes('عدن') ? 'عدن' : (norm.includes('تعز') ? 'تعز' : (norm.includes('اب') ? 'إب' : ''))));
     const zone = this.detectZone(city);
@@ -536,7 +536,7 @@ class DeliveryService {
     const isBedroom = norm.includes('نوم') || norm.includes('غرف') || norm.includes('اثاث') || norm.includes('دولاب') || norm.includes('سرير');
 
     if (isBedroom) {
-      const pol = this.getPolicyByCode(zone === 'sana_a' ? 'bedroom_sana_a' : 'bedroom_provinces');
+      const pol = await this.getPolicyByCode(zone === 'sana_a' ? 'bedroom_sana_a' : 'bedroom_provinces');
       const min = pol ? pol.min_price_yer.toLocaleString('ar-SA') : (zone === 'sana_a' ? '10,000' : '20,000');
       const max = pol ? pol.max_price_yer.toLocaleString('ar-SA') : (zone === 'sana_a' ? '12,000' : '30,000');
       const zoneLabel = zone === 'sana_a' ? 'داخل صنعاء' : (city ? `إلى ${city}` : 'للمحافظات');
@@ -545,13 +545,13 @@ class DeliveryService {
     }
 
     if (zone === 'sana_a') {
-      const pol = this.getPolicyByCode('household_sana_a');
+      const pol = await this.getPolicyByCode('household_sana_a');
       const min = pol ? pol.min_price_yer.toLocaleString('ar-SA') : '1,000';
       const max = pol ? pol.max_price_yer.toLocaleString('ar-SA') : '2,000';
       return `التوصيل داخل أمانة العاصمة صنعاء للأدوات والأجهزة المنزلية والعروض يتراوح تقديرياً بين **${min} إلى ${max} ريال يمني** فقط، مع إمكانية التوصيل السريع خلال 24-48 ساعة. كما نوفر التوصيل بأسعار رمزية مع إمكانية استخدام كوبونات الخصم والشحن المجاني عند توفرها!`;
     }
 
-    const pol = this.getPolicyByCode('household_provinces');
+    const pol = await this.getPolicyByCode('household_provinces');
     const min = pol ? pol.min_price_yer.toLocaleString('ar-SA') : '3,000';
     const max = pol ? pol.max_price_yer.toLocaleString('ar-SA') : '6,000';
     const dest = city ? `إلى محافظة ${city}` : 'إلى كافة المحافظات اليمنية';

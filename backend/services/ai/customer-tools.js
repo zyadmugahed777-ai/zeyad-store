@@ -824,8 +824,8 @@ async function executeCustomerTool(name, args = {}, context = {}) {
     case 'get_delivery_policy_and_estimate': {
       const { deliveryService } = require('../delivery-service');
       const city = args.city || '';
-      const answer = deliveryService.getNajmDeliveryAnswer(args.category || args.product_id || '', { city });
-      const info = deliveryService.getPublicDeliveryInfo();
+      const answer = await deliveryService.getNajmDeliveryAnswer(args.category || args.product_id || '', { city });
+      const info = await deliveryService.getPublicDeliveryInfo();
       return {
         success: true,
         answer,

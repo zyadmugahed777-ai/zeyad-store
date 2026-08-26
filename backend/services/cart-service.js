@@ -67,7 +67,8 @@ class CartService {
     let totalItems = 0;
     let subtotalSar = 0;
 
-    const items = rawItems.map(item => {
+    const items = [];
+    for (const item of rawItems) {
       const qty = Math.max(1, parseInt(item.quantity, 10));
       totalItems += qty;
 
@@ -75,7 +76,7 @@ class CartService {
       const itemSubtotalSar = unitPriceSar * qty;
       subtotalSar += itemSubtotalSar;
 
-      const unitPrice = currencyService.convertPrice(unitPriceSar, targetCurrency);
+      const unitPrice = await currencyService.convertPrice(unitPriceSar, targetCurrency);
       const itemSubtotal = unitPrice * qty;
 
       let imagePath = (item.ci_image_url || item.main_image || '').trim().replace(/\\/g, '/');
@@ -83,8 +84,9 @@ class CartService {
       else if (!imagePath.startsWith('/') && !imagePath.startsWith('http') && !imagePath.startsWith('data:')) imagePath = '/' + imagePath;
 
       const pid = item.product_id || item.stored_product_id;
+      const isActive = item.is_active === true || item.is_active === 1;
 
-      return {
+      items.push({
         id: pid,
         product_id: pid,
         cart_item_id: item.cart_item_id,
@@ -101,12 +103,12 @@ class CartService {
         image_url: imagePath,
         stock_status: item.stock_status,
         stock_quantity: item.stock_quantity,
-        is_active: item.is_active === 1,
-        in_stock: item.is_active === 1 && item.stock_status !== 'out-of-stock' && item.stock_quantity >= qty
-      };
-    });
+        is_active: isActive,
+        in_stock: isActive && item.stock_status !== 'out-of-stock' && item.stock_quantity >= qty
+      });
+    }
 
-    const subtotal = currencyService.convertPrice(subtotalSar, targetCurrency);
+    const subtotal = await currencyService.convertPrice(subtotalSar, targetCurrency);
 
     // Coupon Evaluation & Dynamic Revalidation
     let appliedCoupon = null;
@@ -138,7 +140,7 @@ class CartService {
     }
 
     const { deliveryService } = require('./delivery-service');
-    const deliveryInfo = deliveryService.evaluateCartDelivery(
+    const deliveryInfo = await deliveryService.evaluateCartDelivery(
       items,
       customerLocation,
       deliveryMethod,
@@ -150,7 +152,7 @@ class CartService {
     const effectiveInstallationFeeSar = deliveryInfo.installation_fee_sar || 0;
 
     const totalSar = Math.max(0, subtotalSar - discountSar + effectiveDeliveryFeeSar + effectiveInstallationFeeSar);
-    const total = currencyService.convertPrice(totalSar, targetCurrency);
+    const total = await currencyService.convertPrice(totalSar, targetCurrency);
 
     return {
       cart_id: cart.id,

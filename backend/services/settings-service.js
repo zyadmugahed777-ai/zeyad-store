@@ -39,20 +39,7 @@ class SettingsService {
     return ALIAS_TO_CANONICAL[key] || key;
   }
 
-  get(key, defaultValue = '') {
-    const canonical = this.resolveKey(key);
-    const aliases = CANONICAL_ALIASES[canonical] || [];
-    const searchKeys = [canonical, ...aliases];
-
-    const rowsOrPromise = this.repo.findByKeys(searchKeys);
-    if (rowsOrPromise instanceof Promise) {
-      return defaultValue;
-    }
-    const rows = rowsOrPromise || [];
-    return this._extractValue(rows, canonical, defaultValue);
-  }
-
-  async getAsync(key, defaultValue = '') {
+  async get(key, defaultValue = '') {
     const canonical = this.resolveKey(key);
     const aliases = CANONICAL_ALIASES[canonical] || [];
     const searchKeys = [canonical, ...aliases];
@@ -75,14 +62,14 @@ class SettingsService {
     return rows[0].value !== null ? rows[0].value : defaultValue;
   }
 
-  getNumber(key, defaultValue = 0) {
-    const val = this.get(key, defaultValue);
+  async getNumber(key, defaultValue = 0) {
+    const val = await this.get(key, defaultValue);
     const num = Number(val);
     return isNaN(num) ? defaultValue : num;
   }
 
-  getBoolean(key, defaultValue = false) {
-    const val = this.get(key, defaultValue);
+  async getBoolean(key, defaultValue = false) {
+    const val = await this.get(key, defaultValue);
     if (typeof val === 'boolean') return val;
     if (typeof val === 'number') return val === 1;
     if (typeof val === 'string') {
@@ -92,8 +79,8 @@ class SettingsService {
     return defaultValue;
   }
 
-  getJSON(key, defaultValue = null) {
-    const val = this.get(key, null);
+  async getJSON(key, defaultValue = null) {
+    const val = await this.get(key, null);
     if (!val) return defaultValue;
     try {
       return JSON.parse(val);
@@ -102,15 +89,7 @@ class SettingsService {
     }
   }
 
-  getAll() {
-    const rowsOrPromise = this.repo.findAll();
-    if (rowsOrPromise instanceof Promise) {
-      return this.getAllAsync();
-    }
-    return this._formatSettings(rowsOrPromise || []);
-  }
-
-  async getAllAsync() {
+  async getAll() {
     const rows = (await this.repo.findAll()) || [];
     return this._formatSettings(rows);
   }
@@ -135,7 +114,7 @@ class SettingsService {
     return result;
   }
 
-  set(key, value, type = 'string', groupName = 'general') {
+  async set(key, value, type = 'string', groupName = 'general') {
     const canonical = this.resolveKey(key);
     const aliases = CANONICAL_ALIASES[canonical] || [];
     const allKeysToUpdate = [canonical, ...aliases];
@@ -149,11 +128,11 @@ class SettingsService {
       group_name: groupName
     }));
 
-    this.repo.bulkUpsert(entries);
+    await this.repo.bulkUpsert(entries);
     return true;
   }
 
-  setMany(settingsObj, groupName = 'general') {
+  async setMany(settingsObj, groupName = 'general') {
     const entries = [];
     Object.entries(settingsObj).forEach(([k, v]) => {
       const canonical = this.resolveKey(k);
@@ -172,7 +151,7 @@ class SettingsService {
       });
     });
 
-    this.repo.bulkUpsert(entries);
+    await this.repo.bulkUpsert(entries);
     return true;
   }
 }

@@ -125,30 +125,30 @@ router.all('/track-order', (req, res, next) => {
 });
 
 // Engineering Calculators Endpoints (Fixed 404s)
-router.all('/calculate-solar', (req, res) => {
+router.all('/calculate-solar', async (req, res) => {
   try {
     const payload = { ...req.query, ...req.body };
-    const result = calculatorService.calculateSolar(payload);
+    const result = await calculatorService.calculateSolar(payload);
     res.json(result);
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
-router.all('/calculate-majlis', (req, res) => {
+router.all('/calculate-majlis', async (req, res) => {
   try {
     const payload = { ...req.query, ...req.body };
-    const result = calculatorService.calculateMajlis(payload);
+    const result = await calculatorService.calculateMajlis(payload);
     res.json(result);
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
   }
 });
 
-router.all('/calculate-kitchen', (req, res) => {
+router.all('/calculate-kitchen', async (req, res) => {
   try {
     const payload = { ...req.query, ...req.body };
-    const result = calculatorService.calculateKitchen(payload);
+    const result = await calculatorService.calculateKitchen(payload);
     res.json(result);
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });

@@ -26,8 +26,8 @@ class CurrencyService {
     return ['SAR', 'YER'];
   }
 
-  getExchangeRate() {
-    const rate = settingsService.getNumber('exchange_rate', DEFAULT_EXCHANGE_RATE);
+  async getExchangeRate() {
+    const rate = await settingsService.getNumber('exchange_rate', DEFAULT_EXCHANGE_RATE);
     return rate > 0 ? rate : DEFAULT_EXCHANGE_RATE;
   }
 
@@ -42,26 +42,26 @@ class CurrencyService {
   /**
    * Convert an amount from Base Currency (SAR) to Target Currency (SAR or YER)
    */
-  convertPrice(amountInSar, targetCurrency = 'SAR') {
+  async convertPrice(amountInSar, targetCurrency = 'SAR') {
     const num = Number(amountInSar) || 0;
     const curr = this.normalizeCurrency(targetCurrency);
     if (curr === 'SAR') {
       return Math.round(num * 100) / 100; // 2 decimal places max
     }
-    const rate = this.getExchangeRate();
+    const rate = await this.getExchangeRate();
     return Math.round(num * rate); // YER is integer
   }
 
   /**
    * Convert an amount in a given currency back to Base Currency (SAR)
    */
-  convertToSar(amount, fromCurrency = 'SAR') {
+  async convertToSar(amount, fromCurrency = 'SAR') {
     const num = Number(amount) || 0;
     const curr = this.normalizeCurrency(fromCurrency);
     if (curr === 'SAR') {
       return num;
     }
-    const rate = this.getExchangeRate();
+    const rate = await this.getExchangeRate();
     return rate > 0 ? (num / rate) : num;
   }
 
@@ -80,10 +80,10 @@ class CurrencyService {
   /**
    * Calculate complete authoritative order financials
    */
-  calculateOrderFinancials({ items = [], coupon = null, deliveryMethod = 'standard', currency = 'SAR' }) {
+  async calculateOrderFinancials({ items = [], coupon = null, deliveryMethod = 'standard', currency = 'SAR' }) {
     const repos = getRepositories();
     const targetCurrency = this.normalizeCurrency(currency);
-    const exchangeRate = this.getExchangeRate();
+    const exchangeRate = await this.getExchangeRate();
 
     // 1. Calculate items subtotal in SAR by validating with DB
     let subtotalSar = 0;
@@ -91,11 +91,11 @@ class CurrencyService {
 
     for (const item of items) {
       const pId = item.id || item.product_id;
-      const product = repos.products.findForOrderFinancials(pId);
+      const product = await repos.products.findForOrderFinancials(pId);
       if (!product) {
         throw new Error(`المنتج المطلوب غير متوفر: ${pId}`);
       }
-      if (product.is_active === 0) {
+      if (product.is_active === false || product.is_active === 0) {
         throw new Error(`المنتج غير متاح للبيع حالياً: ${product.title}`);
       }
 
@@ -104,7 +104,7 @@ class CurrencyService {
       const itemSubtotalSar = unitPriceSar * qty;
       subtotalSar += itemSubtotalSar;
 
-      const unitPricePurchase = this.convertPrice(unitPriceSar, targetCurrency);
+      const unitPricePurchase = await this.convertPrice(unitPriceSar, targetCurrency);
       const itemSubtotalPurchase = unitPricePurchase * qty;
 
       enrichedItems.push({
@@ -128,7 +128,7 @@ class CurrencyService {
     if (coupon) {
       const couponCode = (typeof coupon === 'string' ? coupon : coupon.code || '').trim().toUpperCase();
       if (couponCode) {
-        const couponRow = repos.coupons.findValidByCode(couponCode);
+        const couponRow = await repos.coupons.findValidByCode(couponCode);
 
         if (couponRow) {
           const minOrderSar = Number(couponRow.min_order) || 0;
@@ -146,7 +146,7 @@ class CurrencyService {
               discount_type: couponRow.discount_type,
               discount_value: couponRow.discount_value,
               discount_sar: discountSar,
-              discount: this.convertPrice(discountSar, targetCurrency)
+              discount: await this.convertPrice(discountSar, targetCurrency)
             };
           }
         }
@@ -157,19 +157,19 @@ class CurrencyService {
     // Standard is free (0). Express delivery fee: 500 YER or 500/140 = ~3.57 SAR
     let shippingFeeSar = 0;
     if (deliveryMethod === 'express') {
-      const expressFeeYer = settingsService.getNumber('express_delivery_fee', 500);
+      const expressFeeYer = await settingsService.getNumber('express_delivery_fee', 500);
       shippingFeeSar = expressFeeYer / exchangeRate;
     }
 
     // 4. Calculate Final Totals
     const totalSar = Math.max(0, subtotalSar - discountSar + shippingFeeSar);
 
-    const subtotalPurchase = this.convertPrice(subtotalSar, targetCurrency);
-    const discountPurchase = this.convertPrice(discountSar, targetCurrency);
+    const subtotalPurchase = await this.convertPrice(subtotalSar, targetCurrency);
+    const discountPurchase = await this.convertPrice(discountSar, targetCurrency);
     const shippingFeePurchase = targetCurrency === 'YER' && deliveryMethod === 'express'
-      ? settingsService.getNumber('express_delivery_fee', 500)
-      : this.convertPrice(shippingFeeSar, targetCurrency);
-    
+      ? await settingsService.getNumber('express_delivery_fee', 500)
+      : await this.convertPrice(shippingFeeSar, targetCurrency);
+
     const totalPurchase = Math.max(0, subtotalPurchase - discountPurchase + shippingFeePurchase);
 
     return {

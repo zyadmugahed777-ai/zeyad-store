@@ -52,7 +52,7 @@ router.post('/', async (req, res, next) => {
       const itemSubtotalSar = unitPriceSar * qty;
       subtotalSar += itemSubtotalSar;
 
-      const unitPriceNative = currencyService.convertPrice(unitPriceSar, requestedCurrency);
+      const unitPriceNative = await currencyService.convertPrice(unitPriceSar, requestedCurrency);
       const itemSubtotalNative = unitPriceNative * qty;
 
       let itemImg = item.image || item.image_url || item.main_image || null;
@@ -171,12 +171,12 @@ router.post('/', async (req, res, next) => {
     const installationFeeSar = deliveryInfo.installation_fee_sar || 0;
 
     const totalSar = Math.max(0, subtotalSar - discountSar + shippingFeeSar + installationFeeSar);
-    const subtotalNative = currencyService.convertPrice(subtotalSar, requestedCurrency);
-    const discountNative = currencyService.convertPrice(discountSar, requestedCurrency);
-    const shippingFeeNative = currencyService.convertPrice(shippingFeeSar, requestedCurrency);
-    const installationFeeNative = currencyService.convertPrice(installationFeeSar, requestedCurrency);
-    const totalNative = currencyService.convertPrice(totalSar, requestedCurrency);
-    const exchangeRate = currencyService.getExchangeRate(requestedCurrency);
+    const subtotalNative = await currencyService.convertPrice(subtotalSar, requestedCurrency);
+    const discountNative = await currencyService.convertPrice(discountSar, requestedCurrency);
+    const shippingFeeNative = await currencyService.convertPrice(shippingFeeSar, requestedCurrency);
+    const installationFeeNative = await currencyService.convertPrice(installationFeeSar, requestedCurrency);
+    const totalNative = await currencyService.convertPrice(totalSar, requestedCurrency);
+    const exchangeRate = await currencyService.getExchangeRate(requestedCurrency);
 
     // 2. Process complete order creation inside atomic Transaction
     const txResult = await repos.tx.run(async (db) => {
@@ -422,7 +422,7 @@ router.post('/validate-coupon', async (req, res) => {
     const customerPhone = req.body.phone || req.body.customerPhone || null;
     const customerId = req.session?.customer?.id || null;
 
-    const subtotalSar = currency === 'SAR' ? subtotal : subtotal / currencyService.getExchangeRate(currency);
+    const subtotalSar = currency === 'SAR' ? subtotal : subtotal / (await currencyService.getExchangeRate(currency));
 
     const validation = await couponService.validateCoupon(code, {
       subtotalSar,
