@@ -112,7 +112,9 @@ class CmsService {
 
     const existing = await this.repo.getElementDraft(pageId, key);
 
-    await this.tx.run(async () => {
+    await this.tx.run(async (client) => {
+      const txRepos = getRepositories(null, client);
+
       // 1. Record revision snapshot for undo
       const prevSnapshot = existing ? {
         content: existing.content,
@@ -121,7 +123,7 @@ class CmsService {
         is_visible: existing.is_visible
       } : null;
 
-      await this.repo.createRevision(
+      await txRepos.cms.createRevision(
         pageId,
         key,
         'draft_save',
@@ -131,7 +133,7 @@ class CmsService {
       );
 
       // 2. Upsert into cms_elements
-      await this.repo.saveDraftElement(pageId, key, type, content, stylesJson, isVisible);
+      await txRepos.cms.saveDraftElement(pageId, key, type, content, stylesJson, isVisible);
     });
 
     return await this.getElementDraft(pageId, key);
@@ -147,9 +149,11 @@ class CmsService {
     const drafts = (await this.getPageDrafts(pageId)) || [];
     const currentPublished = await this.repo.getPublishedByPage(pageId);
 
-    await this.tx.run(async () => {
+    await this.tx.run(async (client) => {
+      const txRepos = getRepositories(null, client);
+
       // 1. Record full page published snapshot for Rollback
-      await this.repo.createRevision(
+      await txRepos.cms.createRevision(
         pageId,
         null,
         'publish_snapshot',
@@ -159,10 +163,10 @@ class CmsService {
       );
 
       // 2. Clear current published for this page and copy from drafts
-      await this.repo.deletePublishedByPage(pageId);
+      await txRepos.cms.deletePublishedByPage(pageId);
 
       for (const d of drafts) {
-        await this.repo.insertPublishedElement(
+        await txRepos.cms.insertPublishedElement(
           pageId,
           d.element_key,
           d.element_type,
@@ -176,7 +180,7 @@ class CmsService {
 
       // 3. Sync to deprecated theme_content table as a backward-compatible safety mirror
       try {
-        await this.repo.syncThemeContent(drafts);
+        await txRepos.cms.syncThemeContent(drafts);
       } catch (_) {}
     });
 
@@ -202,16 +206,18 @@ class CmsService {
     const snapshot = JSON.parse(lastRev.snapshot);
     const existing = await this.getElementDraft(pageId, elementKey);
 
-    await this.tx.run(async () => {
+    await this.tx.run(async (client) => {
+      const txRepos = getRepositories(null, client);
+
       if (snapshot === null) {
         // Was a new insert, delete from draft
         if (existing) {
-          await this.repo.deleteDraftElement(existing.id);
+          await txRepos.cms.deleteDraftElement(existing.id);
         }
       } else {
         // Restore previous draft state
         if (existing) {
-          await this.repo.saveDraftElement(
+          await txRepos.cms.saveDraftElement(
             pageId,
             elementKey,
             snapshot.element_type || 'text',
@@ -220,7 +226,7 @@ class CmsService {
             snapshot.is_visible !== undefined ? snapshot.is_visible : 1
           );
         } else {
-          await this.repo.insertDraftElement(
+          await txRepos.cms.insertDraftElement(
             pageId,
             elementKey,
             snapshot.element_type || 'text',
@@ -233,7 +239,7 @@ class CmsService {
       }
 
       // Remove the consumed revision
-      await this.repo.deleteRevision(lastRev.id);
+      await txRepos.cms.deleteRevision(lastRev.id);
     });
 
     return { success: true, restoredContent: snapshot ? snapshot.content : null };
@@ -255,9 +261,11 @@ class CmsService {
       throw new Error('Selected revision does not contain a full page snapshot.');
     }
 
-    await this.tx.run(async () => {
+    await this.tx.run(async (client) => {
+      const txRepos = getRepositories(null, client);
+
       // 1. Record rollback event
-      await this.repo.createRevision(
+      await txRepos.cms.createRevision(
         pageId,
         null,
         'rollback',
@@ -267,13 +275,13 @@ class CmsService {
       );
 
       // 2. Restore into cms_published
-      await this.repo.deletePublishedByPage(pageId);
+      await txRepos.cms.deletePublishedByPage(pageId);
 
       // 3. Restore into cms_elements (Draft)
-      await this.repo.deleteDraftsByPage(pageId);
+      await txRepos.cms.deleteDraftsByPage(pageId);
 
       for (const item of snapshot) {
-        await this.repo.insertPublishedElement(
+        await txRepos.cms.insertPublishedElement(
           pageId,
           item.element_key,
           item.element_type || 'text',
@@ -283,7 +291,7 @@ class CmsService {
           item.is_visible !== undefined ? item.is_visible : 1,
           userId
         );
-        await this.repo.insertDraftElement(
+        await txRepos.cms.insertDraftElement(
           pageId,
           item.element_key,
           item.element_type || 'text',

@@ -84,9 +84,10 @@ async function saveSystemInstructions(body, adminId) {
   const repos = getRepositories();
   const maxVer = await repos.ai.getMaxInstructionVersion();
   const version = (maxVer || 0) + 1;
-  await repos.tx.run(async () => {
-    await repos.ai.deactivateAllInstructions();
-    await repos.ai.insertSystemInstruction(String(body || DEFAULT_SYSTEM_INSTRUCTIONS), version, adminId || null);
+  await repos.tx.run(async (client) => {
+    const txRepos = getRepositories(null, client);
+    await txRepos.ai.deactivateAllInstructions();
+    await txRepos.ai.insertSystemInstruction(String(body || DEFAULT_SYSTEM_INSTRUCTIONS), version, adminId || null);
   });
   return await getSystemInstructions();
 }
@@ -105,11 +106,12 @@ async function getKnowledge() {
 
 async function saveKnowledge(items, adminId) {
   const repos = getRepositories();
-  await repos.tx.run(async () => {
-    await repos.ai.deactivateKnowledge();
+  await repos.tx.run(async (client) => {
+    const txRepos = getRepositories(null, client);
+    await txRepos.ai.deactivateKnowledge();
     for (const item of (items || [])) {
       if (item.title && item.content) {
-        await repos.ai.insertKnowledge(item.title, item.content, adminId || null);
+        await txRepos.ai.insertKnowledge(item.title, item.content, adminId || null);
       }
     }
   });

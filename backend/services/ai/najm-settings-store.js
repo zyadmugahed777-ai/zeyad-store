@@ -138,9 +138,10 @@ async function saveNajmInstructions(sections, adminId) {
   const version = (Number(currentMax) || 0) + 1;
   const fullPrompt = compileFullPrompt(sections);
 
-  await repos.tx.run(async () => {
-    await repos.ai.deactivateAllNajmInstructions();
-    await repos.ai.insertNajmInstructions(sections, fullPrompt, version, adminId || null);
+  await repos.tx.run(async (client) => {
+    const txRepos = getRepositories(null, client);
+    await txRepos.ai.deactivateAllNajmInstructions();
+    await txRepos.ai.insertNajmInstructions(sections, fullPrompt, version, adminId || null);
   });
 
   return await getNajmInstructions();

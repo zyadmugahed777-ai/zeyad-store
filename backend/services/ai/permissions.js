@@ -12,9 +12,10 @@ async function saveAiPermissions(input) {
   const repos = getRepositories();
   const permissions = (await repos.ai.getAiPermissions()) || [];
 
-  await repos.tx.run(async () => {
+  await repos.tx.run(async (client) => {
+    const txRepos = getRepositories(null, client);
     for (const permission of permissions) {
-      await repos.ai.updateAiPermission(permission.permission_key, input.includes(permission.permission_key));
+      await txRepos.ai.updateAiPermission(permission.permission_key, input.includes(permission.permission_key));
     }
   });
 
