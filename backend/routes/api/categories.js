@@ -9,10 +9,10 @@ function normalizeCatImage(img) {
   return p;
 }
 
-router.get('/', (req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
     const { categories: categoryRepo } = getRepositories();
-    const categories = categoryRepo.findAll({
+    const categories = await categoryRepo.findAll({
       is_active: 1,
       withProductCount: true
     });
@@ -28,11 +28,11 @@ router.get('/', (req, res, next) => {
   }
 });
 
-router.get('/:slug', (req, res, next) => {
+router.get('/:slug', async (req, res, next) => {
   try {
     const { categories: categoryRepo } = getRepositories();
     const slug = req.params.slug;
-    const category = categoryRepo.findBySlugWithCount(slug);
+    const category = await categoryRepo.findBySlugWithCount(slug);
 
     if (!category) {
       return res.status(404).json({ success: false, error: 'التصنيف غير موجود' });
@@ -40,7 +40,7 @@ router.get('/:slug', (req, res, next) => {
 
     category.image = normalizeCatImage(category.image);
 
-    const products = categoryRepo.findCategoryProducts(category.id, 100);
+    const products = await categoryRepo.findCategoryProducts(category.id, 100);
 
     const normalizedProducts = products.map(p => ({
       ...p,
