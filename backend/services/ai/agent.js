@@ -174,7 +174,20 @@ async function runNajmAgent({
 
         for (const tc of toolCalls) {
           console.log(`[Najm] Executing tool: ${tc.name} with args:`, tc.arguments);
-          const toolResult = await executeCustomerTool(tc.name, tc.arguments, context);
+          let toolResult;
+          try {
+            toolResult = await executeCustomerTool(tc.name, tc.arguments, context);
+          } catch (toolErr) {
+            // One failing tool (e.g. a deleted product id in get_product)
+            // used to abort this entire for-loop, discarding results
+            // already collected from earlier tool calls in the same model
+            // turn and falling all the way back to the generic
+            // no-provider response. Isolate it instead so the remaining
+            // tool calls -- and whatever this one partially gathered --
+            // still make it into the final answer.
+            console.error(`[Najm] Tool "${tc.name}" failed:`, toolErr.message);
+            toolResult = { success: false, error: 'تعذر تنفيذ هذا الإجراء حالياً.' };
+          }
 
           if (tc.name === 'search_products' || tc.name === 'get_recommendations' || tc.name === 'get_related_products') {
             if (toolResult.products && toolResult.products.length > 0) {
