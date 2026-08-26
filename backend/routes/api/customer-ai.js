@@ -17,7 +17,12 @@ router.post('/customer-chat', async (req, res) => {
     const message = String(req.body.message || '').trim();
     const sessionId = String(req.body.sessionId || req.headers['x-guest-id'] || 'session-' + Date.now()).trim();
     const guestId = req.headers['x-guest-id'] || req.body.guestId || req.body.sessionId || sessionId;
-    const userId = req.session?.customer?.id || req.body.userId || null;
+    // Identity must come only from the trusted, server-controlled session --
+    // never from the request body. Accepting req.body.userId here let an
+    // unauthenticated caller impersonate any customer by simply passing
+    // their id (e.g. {"message":"...","userId":42}), reading/modifying
+    // that customer's cart and placing orders under their identity.
+    const userId = req.session?.customer?.id || null;
     const ipAddress = req.ip || req.headers['x-forwarded-for'] || req.socket?.remoteAddress;
     const imagePayload = req.body.image || null; // Optional { base64, mimeType, url }
 
