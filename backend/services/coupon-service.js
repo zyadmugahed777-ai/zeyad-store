@@ -213,10 +213,10 @@ class CouponService {
    * Atomic Coupon Redemption during Order Creation
    * Prevents race conditions and double spending on max_uses limits
    */
-  atomicRedeemCoupon(dbOrNull, couponId) {
+  async atomicRedeemCoupon(dbOrNull, couponId) {
     if (!couponId) return { success: true };
 
-    const success = this.repo.incrementUsage(couponId);
+    const success = await this.repo.incrementUsage(couponId);
     if (!success) {
       throw new Error('تعذر إتمام الطلب: تم استهلاك هذا الكوبون بالكامل أو انتهت مرات استخدامه بالتزامن');
     }
