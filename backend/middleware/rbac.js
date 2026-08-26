@@ -3,20 +3,23 @@ const { getDb } = require('../config/database');
 const rolePermissions = {
   'Super Admin': ['*'],
   'Admin': [
-    'dashboard:view', 'orders:*', 'customers:*', 'branches:*', 'offers:*', 
-    'banners:*', 'media:*', 'pages:*', 'notifications:*', 'settings:*', 
-    'users:view', 'reports:view', 'departments:*', 'categories:*', 'products:*', 'ai:*'
+    'dashboard:view', 'orders:*', 'customers:*', 'branches:*', 'offers:*',
+    'banners:*', 'media:*', 'pages:*', 'notifications:*', 'settings:*',
+    'users:view', 'reports:view', 'departments:*', 'categories:*', 'products:*', 'ai:*',
+    'coupons:*', 'delivery:*', 'requests:*', 'customer-reports:*', 'frame-products:*'
   ],
   'Editor': [
-    'dashboard:view', 'products:view', 'products:update', 'categories:view', 
+    'dashboard:view', 'products:view', 'products:update', 'categories:view',
     'offers:*', 'banners:*', 'media:*', 'pages:*', 'notifications:view',
-    'departments:view'
+    'departments:view', 'frame-products:view'
   ],
   'Sales': [
-    'dashboard:view', 'orders:*', 'customers:*', 'offers:view', 'notifications:*', 'reports:view'
+    'dashboard:view', 'orders:*', 'customers:*', 'offers:view', 'notifications:*', 'reports:view',
+    'coupons:view', 'delivery:view', 'requests:*', 'customer-reports:*'
   ],
   'Support': [
-    'dashboard:view', 'orders:view', 'customers:view', 'notifications:*'
+    'dashboard:view', 'orders:view', 'customers:view', 'notifications:*',
+    'requests:*', 'customer-reports:*'
   ]
 };
 
@@ -40,7 +43,8 @@ function checkPermission(requiredPermission) {
       return next();
     }
 
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    const acceptsJson = (req.xhr) || String(req.headers.accept || '').indexOf('json') > -1;
+    if (acceptsJson) {
       return res.status(403).json({ success: false, error: 'ليس لديك صلاحية لإجراء هذه العملية.' });
     }
 

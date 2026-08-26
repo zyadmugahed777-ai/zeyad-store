@@ -83,7 +83,7 @@ const { checkPermission } = require('../../middleware/rbac');
 router.use('/', require('./dashboard'));
 router.use('/dashboard', require('./dashboard'));
 router.use('/products', checkPermission('products:view'), require('./products'));
-router.use('/frame-products', require('./frame-products'));
+router.use('/frame-products', checkPermission('frame-products:view'), require('./frame-products'));
 router.use('/departments', checkPermission('departments:view'), require('./departments'));
 router.use('/categories', checkPermission('categories:view'), require('./categories'));
 router.use('/orders', checkPermission('orders:view'), require('./orders'));
@@ -101,9 +101,9 @@ router.use('/ai-employee', checkPermission('ai:view'), require('./ai-employee'))
 router.use('/najm', checkPermission('ai:view'), require('./najm'));
 router.use('/users', checkPermission('users:view'), require('./users'));
 router.use('/reports', checkPermission('reports:view'), require('./reports'));
-router.use('/customer-reports', require('./customer-reports'));
-router.use('/requests', require('./requests'));
-router.use('/coupons', require('./coupons'));
-router.use('/delivery', require('./delivery'));
+router.use('/customer-reports', checkPermission('customer-reports:view'), require('./customer-reports'));
+router.use('/requests', checkPermission('requests:view'), require('./requests'));
+router.use('/coupons', checkPermission('coupons:view'), require('./coupons'));
+router.use('/delivery', checkPermission('delivery:view'), require('./delivery'));
 
 module.exports = router;
