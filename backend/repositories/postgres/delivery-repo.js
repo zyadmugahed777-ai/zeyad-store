@@ -104,7 +104,7 @@ class PostgresDeliveryRepo extends PostgresBaseRepository {
    * @returns {boolean}
    */
   async updatePolicy(id, data) {
-    const current = this.findPolicyById(id);
+    const current = await this.findPolicyById(id);
     if (!current) return false;
 
     const res = await this.db.prepare(`
@@ -156,7 +156,7 @@ class PostgresDeliveryRepo extends PostgresBaseRepository {
    * @returns {number|null} New active state (1 or 0) or null if not found
    */
   async togglePolicy(id) {
-    const current = this.findPolicyById(id);
+    const current = await this.findPolicyById(id);
     if (!current) return null;
 
     const newStatus = current.is_active ? 0 : 1;
@@ -204,7 +204,7 @@ class PostgresDeliveryRepo extends PostgresBaseRepository {
    * @returns {number|null} New active status (1 or 0) or null if not found
    */
   async toggleProvince(id) {
-    const current = this.findProvinceById(id);
+    const current = await this.findProvinceById(id);
     if (!current) return null;
 
     const newStatus = current.is_active ? 0 : 1;

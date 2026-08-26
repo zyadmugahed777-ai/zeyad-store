@@ -72,7 +72,7 @@ class AdminAiConversationsRepo {
       INSERT INTO ai_messages (conversation_id, role, content, metadata)
       VALUES (?, ?, ?, ?)
     `).run(conversationId, role, String(content || ''), metadata ? JSON.stringify(metadata) : null);
-    this.touch(conversationId);
+    await this.touch(conversationId);
     return result.lastInsertRowid;
   }
 

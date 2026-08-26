@@ -124,7 +124,7 @@ class PostgresAddressRepo extends PostgresBaseRepository {
    * @returns {boolean}
    */
   async update(id, data) {
-    const current = this.findById(id);
+    const current = await this.findById(id);
     if (!current) return false;
 
     const res = await this.db.prepare(`

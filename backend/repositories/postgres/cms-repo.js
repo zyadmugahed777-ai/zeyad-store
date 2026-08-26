@@ -142,7 +142,7 @@ class PostgresCmsRepo extends PostgresBaseRepository {
    * @returns {number} ID of updated/inserted draft element
    */
   async saveDraftElement(pageId, key, type, content, stylesJson, isVisible) {
-    const existing = this.getElementDraft(pageId, key);
+    const existing = await this.getElementDraft(pageId, key);
     if (existing) {
       await this.db.prepare(`
         UPDATE cms_elements
