@@ -184,7 +184,7 @@ class PostgresCartRepo extends PostgresBaseRepository {
    * @param {string|null} imgVal
    */
   async addItem(cartId, canonicalPid, internalId, rawPid, qty, colorVal = null, imgVal = null) {
-    const addItemTx = this.db.transaction(async () => {
+    const addItemTx = this.db.transaction(async function() {
       const existing = await this.findItem(cartId, canonicalPid, internalId, rawPid, colorVal);
       const pidToStore = String(canonicalPid || internalId || rawPid || '1');
 
@@ -217,7 +217,7 @@ class PostgresCartRepo extends PostgresBaseRepository {
    * @param {number} qty
    */
   async updateItem(cartId, canonicalPid, internalId, rawPid, qty) {
-    const updateTx = this.db.transaction(async () => {
+    const updateTx = this.db.transaction(async function() {
       const pidStr = String(canonicalPid || internalId || rawPid || '1');
       const rawStr = String(rawPid || internalId || canonicalPid || '1');
       if (isNaN(qty) || qty <= 0) {
@@ -245,7 +245,7 @@ class PostgresCartRepo extends PostgresBaseRepository {
    * @param {string} rawPid
    */
   async removeItem(cartId, canonicalPid, internalId, rawPid) {
-    const removeTx = this.db.transaction(async () => {
+    const removeTx = this.db.transaction(async function() {
       const pidStr = String(canonicalPid || internalId || rawPid || '1');
       const rawStr = String(rawPid || internalId || canonicalPid || '1');
       await this.db.prepare('DELETE FROM cart_items WHERE cart_id = ? AND (product_id = ? OR product_id = ?)').run(Number(cartId), pidStr, rawStr);
@@ -281,7 +281,7 @@ class PostgresCartRepo extends PostgresBaseRepository {
    * @param {number|string} cartId
    */
   async clearCartById(cartId) {
-    const clearTx = this.db.transaction(async () => {
+    const clearTx = this.db.transaction(async function() {
       await this.db.prepare('DELETE FROM cart_items WHERE cart_id = ?').run(cartId);
       await this.db.prepare("UPDATE carts SET coupon_code = NULL, updated_at = NOW() WHERE id = ?").run(cartId);
     });
@@ -296,7 +296,7 @@ class PostgresCartRepo extends PostgresBaseRepository {
    * @param {string|null} userCouponCode
    */
   async mergeGuestCart(guestCartId, userCartId, guestCouponCode = null, userCouponCode = null) {
-    const mergeTx = this.db.transaction(async () => {
+    const mergeTx = this.db.transaction(async function() {
       const guestItems = await this.db.prepare('SELECT product_id, quantity, selected_color, image_url FROM cart_items WHERE cart_id = ?').all(guestCartId);
 
       for (const item of guestItems) {

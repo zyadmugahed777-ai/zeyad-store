@@ -53,7 +53,7 @@ class PostgresCustomerReportRepo extends PostgresBaseRepository {
   async create(data) {
     const trackingToken = crypto.randomBytes(8).toString('hex');
 
-    const createTx = this.db.transaction(async () => {
+    const createTx = this.db.transaction(async function() {
       const lastRow = await this.db.prepare('SELECT MAX(id) as max_id FROM customer_reports').get();
       const nextId = (lastRow?.max_id || 0) + 1;
       const reportNumber = `BUG-2026-${String(nextId).padStart(6, '0')}`;

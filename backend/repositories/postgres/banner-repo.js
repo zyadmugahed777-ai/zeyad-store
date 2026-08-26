@@ -172,7 +172,7 @@ class PostgresBannerRepo extends PostgresBaseRepository {
 
     const placeholders = ids.map(() => '?').join(',');
 
-    return this.db.transaction(async () => {
+    return this.db.transaction(async function() {
       if (action === 'delete') {
         const res = await this.db.prepare(`DELETE FROM banners WHERE id IN (${placeholders})`).run(...ids);
         return res.changes;
@@ -195,8 +195,8 @@ class PostgresBannerRepo extends PostgresBaseRepository {
   async updateSortOrder(ids) {
     if (!Array.isArray(ids) || ids.length === 0) return false;
 
-    const updateStmt = this.db.prepare('UPDATE banners SET sort_order = ? WHERE id = ?');
-    this.db.transaction(async () => {
+    this.db.transaction(async function() {
+      const updateStmt = this.db.prepare('UPDATE banners SET sort_order = ? WHERE id = ?');
       for (let index = 0; index < (ids || []).length; index++) {
         const id = ids[index];
         await updateStmt.run(index + 1, id);

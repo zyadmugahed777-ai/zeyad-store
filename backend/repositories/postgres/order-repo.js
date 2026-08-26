@@ -561,7 +561,7 @@ class PostgresOrderRepo extends PostgresBaseRepository {
    */
   async createCustomerOrder(orderData, items = [], customerData = {}) {
     let orderDbId = null;
-    const tx = this.db.transaction(async () => {
+    const tx = this.db.transaction(async function() {
       let cust = null;
       if (customerData.phone) {
         cust = await this.db.prepare('SELECT id FROM customers WHERE phone = ?').get(customerData.phone);

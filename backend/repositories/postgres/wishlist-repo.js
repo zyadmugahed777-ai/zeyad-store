@@ -163,7 +163,7 @@ class PostgresWishlistRepo extends PostgresBaseRepository {
    * @returns {boolean}
    */
   async deleteWishlist(wishlistId) {
-    return this.db.transaction(async () => {
+    return this.db.transaction(async function() {
       await this.db.prepare('DELETE FROM wishlist_items WHERE wishlist_id = ?').run(wishlistId);
       const res = await this.db.prepare('DELETE FROM wishlists WHERE id = ?').run(wishlistId);
       return res.changes > 0;
@@ -181,17 +181,16 @@ class PostgresWishlistRepo extends PostgresBaseRepository {
       return { success: true, ignored: true };
     }
 
-    const guestWl = this.findByGuestId(guestId);
+    const guestWl = await this.findByGuestId(guestId);
     if (!guestWl) {
       return { success: true, empty: true };
     }
 
-    const userWl = this.findOrCreateWishlist({ userId });
+    const userWl = await this.findOrCreateWishlist({ userId });
     const guestItems = await this.db.prepare('SELECT product_id FROM wishlist_items WHERE wishlist_id = ?').all(guestWl.id);
 
-    const insertStmt = this.db.prepare('INSERT INTO wishlist_items (wishlist_id, product_id) VALUES (?, ?)');
-
-    this.db.transaction(async () => {
+    await this.db.transaction(async function() {
+      const insertStmt = this.db.prepare('INSERT INTO wishlist_items (wishlist_id, product_id) VALUES (?, ?)');
       for (const item of guestItems) {
         await insertStmt.run(userWl.id, item.product_id);
       }

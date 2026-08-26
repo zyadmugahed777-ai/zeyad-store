@@ -103,17 +103,17 @@ class PostgresSettingsRepo extends PostgresBaseRepository {
   async bulkUpsert(entries) {
     if (!entries || entries.length === 0) return true;
 
-    const stmt = this.db.prepare(`
-      INSERT INTO settings (key, value, type, group_name, updated_at)
-      VALUES (?, ?, ?, ?, NOW())
-      ON CONFLICT(key) DO UPDATE SET
-        value = excluded.value,
-        type = excluded.type,
-        group_name = excluded.group_name,
-        updated_at = NOW()
-    `);
+    const updateTx = this.db.transaction(async function(items) {
+      const stmt = this.db.prepare(`
+        INSERT INTO settings (key, value, type, group_name, updated_at)
+        VALUES (?, ?, ?, ?, NOW())
+        ON CONFLICT(key) DO UPDATE SET
+          value = excluded.value,
+          type = excluded.type,
+          group_name = excluded.group_name,
+          updated_at = NOW()
+      `);
 
-    const updateTx = this.db.transaction(async (items) => {
       for (const item of items) {
         await stmt.run(
           item.key,

@@ -337,7 +337,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
    * @returns {number} Created product ID
    */
   async create(productData, images = [], specs = [], faqs = [], colors = []) {
-    const tx = this.db.transaction(async () => {
+    const tx = this.db.transaction(async function() {
       const prodCode = productData.product_id ? String(productData.product_id).trim() : ('P-' + Date.now());
 
       const insert = this.db.prepare(`
@@ -458,7 +458,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
    * @returns {boolean}
    */
   async update(id, productData, newImages = null, specs = null, faqs = null, colors = null) {
-    const tx = this.db.transaction(async () => {
+    const tx = this.db.transaction(async function() {
       const existing = await this.db.prepare('SELECT id FROM products WHERE id = ?').get(id);
       if (!existing) throw new Error(`Product not found: ${id}`);
 
@@ -603,7 +603,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
    * @returns {boolean}
    */
   async setPrimaryImage(productId, imageId) {
-    const tx = this.db.transaction(async () => {
+    const tx = this.db.transaction(async function() {
       await this.db.prepare('UPDATE product_images SET is_primary = 0 WHERE product_id = ?').run(productId);
       const res = await this.db.prepare('UPDATE product_images SET is_primary = 1 WHERE id = ? AND product_id = ?').run(imageId, productId);
       if (res.changes === 0) {
@@ -622,7 +622,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
    */
   async deleteImage(productId, imageId) {
     let deletedImg = null;
-    const tx = this.db.transaction(async () => {
+    const tx = this.db.transaction(async function() {
       deletedImg = await this.db.prepare('SELECT * FROM product_images WHERE id = ? AND product_id = ?').get(imageId, productId);
       if (!deletedImg) throw new Error(`Image ${imageId} not found for product ${productId}`);
 
@@ -646,7 +646,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
    * @returns {boolean}
    */
   async archive(id) {
-    const tx = this.db.transaction(async () => {
+    const tx = this.db.transaction(async function() {
       await this.db.prepare("UPDATE products SET is_archived = 1, is_active = 0, updated_at = NOW() WHERE id = ?").run(id);
     });
     await tx();
@@ -660,7 +660,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
    */
   async hardDelete(id) {
     let images = [];
-    const tx = this.db.transaction(async () => {
+    const tx = this.db.transaction(async function() {
       images = await this.db.prepare('SELECT image_path FROM product_images WHERE product_id = ?').all(id);
       await this.db.prepare('DELETE FROM product_specs WHERE product_id = ?').run(id);
       await this.db.prepare('DELETE FROM product_faq WHERE product_id = ?').run(id);
@@ -775,7 +775,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
    */
   async ensurePrimaryImages() {
     let fixed = 0;
-    const tx = this.db.transaction(async () => {
+    const tx = this.db.transaction(async function() {
       const products = await this.db.prepare('SELECT id FROM products').all();
       for (const p of products) {
         const pImages = await this.db.prepare('SELECT id, is_primary FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC, id ASC').all(p.id);
@@ -803,46 +803,46 @@ class PostgresProductRepo extends PostgresBaseRepository {
     let imported = 0;
     let skipped = 0;
 
-    const insertProduct = this.db.prepare(`
-      INSERT INTO products (
-        product_id, category_id, title, description, price, old_price,
-        sku, brand, origin, warranty, shipping, delivery_time,
-        installation, weight, video, rating, reviews_count,
-        is_new, is_best_seller, stock_status
-      ) VALUES (
-        @product_id, @category_id, @title, @description, @price, @old_price,
-        @sku, @brand, @origin, @warranty, @shipping, @delivery_time,
-        @installation, @weight, @video, @rating, @reviews_count,
-        @is_new, @is_best_seller, @stock_status
-      )
-    `);
+    const tx = this.db.transaction(async function() {
+      const insertProduct = this.db.prepare(`
+        INSERT INTO products (
+          product_id, category_id, title, description, price, old_price,
+          sku, brand, origin, warranty, shipping, delivery_time,
+          installation, weight, video, rating, reviews_count,
+          is_new, is_best_seller, stock_status
+        ) VALUES (
+          @product_id, @category_id, @title, @description, @price, @old_price,
+          @sku, @brand, @origin, @warranty, @shipping, @delivery_time,
+          @installation, @weight, @video, @rating, @reviews_count,
+          @is_new, @is_best_seller, @stock_status
+        )
+      `);
 
-    const insertImage = this.db.prepare(`
-      INSERT INTO product_images (product_id, image_path, sort_order, is_primary)
-      VALUES (?, ?, ?, ?)
-    `);
+      const insertImage = this.db.prepare(`
+        INSERT INTO product_images (product_id, image_path, sort_order, is_primary)
+        VALUES (?, ?, ?, ?)
+      `);
 
-    const insertSpec = this.db.prepare(`
-      INSERT INTO product_specs (product_id, label, value, sort_order)
-      VALUES (?, ?, ?, ?)
-    `);
+      const insertSpec = this.db.prepare(`
+        INSERT INTO product_specs (product_id, label, value, sort_order)
+        VALUES (?, ?, ?, ?)
+      `);
 
-    const insertFaq = this.db.prepare(`
-      INSERT INTO product_faq (product_id, question, answer, sort_order)
-      VALUES (?, ?, ?, ?)
-    `);
+      const insertFaq = this.db.prepare(`
+        INSERT INTO product_faq (product_id, question, answer, sort_order)
+        VALUES (?, ?, ?, ?)
+      `);
 
-    const insertColor = this.db.prepare(`
-      INSERT INTO product_colors (product_id, name, hex)
-      VALUES (?, ?, ?)
-    `);
+      const insertColor = this.db.prepare(`
+        INSERT INTO product_colors (product_id, name, hex)
+        VALUES (?, ?, ?)
+      `);
 
-    const tx = this.db.transaction(async () => {
       for (const p of productsList) {
         const prefix = (p.id || '').split('-')[0];
         const categoryId = categoryMap[prefix] || categoryMap['gen'] || null;
 
-        const result = insertProduct.run({
+        const result = await insertProduct.run({
           product_id: p.id || `gen-${imported + 1}`,
           category_id: categoryId,
           title: p.title || 'منتج بدون عنوان',
@@ -869,35 +869,35 @@ class PostgresProductRepo extends PostgresBaseRepository {
 
         if (Array.isArray(p.gallery)) {
           for (let idx = 0; idx < (p.gallery || []).length; idx++) {
-        const img = p.gallery[idx];
-            insertImage.run(dbProductId, img, idx, idx === 0 ? 1 : 0);
-      }
+            const img = p.gallery[idx];
+            await insertImage.run(dbProductId, img, idx, idx === 0 ? 1 : 0);
+          }
         }
 
         if (Array.isArray(p.specs)) {
           for (let idx = 0; idx < (p.specs || []).length; idx++) {
-        const spec = p.specs[idx];
+            const spec = p.specs[idx];
             if (spec.label && spec.value) {
-              insertSpec.run(dbProductId, spec.label, spec.value, idx);
+              await insertSpec.run(dbProductId, spec.label, spec.value, idx);
             }
-      }
+          }
         }
 
         if (Array.isArray(p.faq)) {
           for (let idx = 0; idx < (p.faq || []).length; idx++) {
-        const faq = p.faq[idx];
+            const faq = p.faq[idx];
             if (faq.q && faq.a) {
-              insertFaq.run(dbProductId, faq.q, faq.a, idx);
+              await insertFaq.run(dbProductId, faq.q, faq.a, idx);
             }
-      }
+          }
         }
 
         if (Array.isArray(p.colors)) {
           for (const color of (p.colors || [])) {
             if (color.name && color.hex) {
-              insertColor.run(dbProductId, color.name, color.hex);
+              await insertColor.run(dbProductId, color.name, color.hex);
             }
-      }
+          }
         }
 
         imported++;
