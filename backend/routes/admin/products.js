@@ -527,7 +527,7 @@ router.post('/:id/delete', async (req, res) => {
     try { invalidateProductCache(); } catch (_) {}
 
     // Synchronize static frontend cache immediately
-    try { syncFrontend(); } catch (syncErr) { console.error('syncFrontend error:', syncErr.message); }
+    try { await syncFrontend(); } catch (syncErr) { console.error('syncFrontend error:', syncErr.message); }
 
     console.log('[Product Deleted] ID:', id);
     setFlash(req, 'success', 'تم حذف المنتج بنجاح');
@@ -535,6 +535,96 @@ router.post('/:id/delete', async (req, res) => {
   } catch (error) {
     console.error('Error deleting product:', error);
     setFlash(req, 'danger', 'حدث خطأ أثناء حذف المنتج: ' + error.message);
+    res.redirect('/admin/products');
+  }
+});
+
+// Duplicate an existing product (title/specs/images/faqs/colors), leaving
+// the original untouched. The list.ejs "copy" button has posted here since
+// before this route existed.
+router.post('/:id/duplicate', async (req, res) => {
+  try {
+    const { products: productRepo } = getRepositories();
+    const id = req.params.id;
+
+    const original = await productRepo.findRawById(id);
+    if (!original) {
+      setFlash(req, 'danger', 'المنتج غير موجود');
+      return res.redirect('/admin/products');
+    }
+
+    const [images, specs, faqs, colors] = await Promise.all([
+      productRepo.findImages(original.id),
+      productRepo.findSpecs(original.id),
+      productRepo.findFaqs(original.id),
+      productRepo.findColors(original.id)
+    ]);
+
+    // Copy each image file to its own new filename rather than sharing the
+    // original's path -- otherwise deleting an image from either the
+    // original or the duplicate later would delete the file both rows
+    // point to, breaking the other product's image.
+    const duplicatedImages = images.map(img => {
+      const p = (img.image_path || '').trim();
+      if (!p.startsWith('/uploads/products/')) {
+        return { image_path: p, is_primary: img.is_primary };
+      }
+      try {
+        const srcPath = path.join(UPLOAD_DIR, 'products', path.basename(p));
+        if (!fs.existsSync(srcPath)) {
+          return { image_path: p, is_primary: img.is_primary };
+        }
+        const ext = path.extname(srcPath);
+        const newFilename = 'prod-' + Date.now() + '-' + Math.round(Math.random() * 1e6) + ext;
+        const destPath = path.join(UPLOAD_DIR, 'products', newFilename);
+        fs.copyFileSync(srcPath, destPath);
+        return { image_path: '/uploads/products/' + newFilename, is_primary: img.is_primary };
+      } catch (copyErr) {
+        console.warn('Could not copy image file for duplicate, reusing original path:', copyErr.message);
+        return { image_path: p, is_primary: img.is_primary };
+      }
+    });
+
+    const newProductId = await productRepo.create({
+      product_id: 'P-' + Date.now(),
+      category_id: original.category_id,
+      department_id: original.department_id,
+      title: `نسخة من ${original.title}`,
+      description: original.description || '',
+      short_description: original.short_description || '',
+      price: original.price,
+      old_price: original.old_price,
+      sku: '',
+      barcode: '',
+      tags: original.tags || '',
+      brand: original.brand || '',
+      origin: original.origin || '',
+      warranty: original.warranty || '',
+      shipping: original.shipping || '',
+      delivery_time: original.delivery_time || '',
+      installation: original.installation || '',
+      weight: original.weight || '',
+      video: '',
+      is_new: original.is_new,
+      is_best_seller: original.is_best_seller,
+      is_active: 0,
+      stock_status: original.stock_status || 'in_stock',
+      stock_quantity: original.stock_quantity,
+      delivery_policy_type: original.delivery_policy_type,
+      delivery_fixed_fee_sar: original.delivery_fixed_fee_sar,
+      requires_installation: original.requires_installation,
+      installation_fee_sar: original.installation_fee_sar
+    }, duplicatedImages, specs, faqs, colors);
+
+    try { invalidateProductCache(); } catch (_) {}
+    try { await syncFrontend(); } catch (syncErr) { console.error('syncFrontend error:', syncErr.message); }
+
+    console.log('[Product Duplicated] Original ID:', id, 'New ID:', newProductId);
+    setFlash(req, 'success', 'تم نسخ المنتج بنجاح. المنتج الجديد غير مفعّل حتى تراجعه.');
+    res.redirect(`/admin/products/${newProductId}/edit`);
+  } catch (error) {
+    console.error('Error duplicating product:', error);
+    setFlash(req, 'danger', 'حدث خطأ أثناء نسخ المنتج: ' + error.message);
     res.redirect('/admin/products');
   }
 });

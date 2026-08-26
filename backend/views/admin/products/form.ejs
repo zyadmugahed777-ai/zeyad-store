@@ -97,7 +97,8 @@
                 <div class="product-images-grid" id="currentImagesGrid">
                   <% images.forEach((img, idx) => { 
                        const imgSrc = img.image_path ? (img.image_path.startsWith('/') || img.image_path.startsWith('http') || img.image_path.startsWith('data:') ? img.image_path : '/' + img.image_path) : '/assets/placeholder.svg';
-                       const isPrim = (img.is_primary === 1 || (!images.some(i => i.is_primary === 1) && idx === 0));
+                       const isImgPrimary = (i) => i.is_primary === true || i.is_primary === 1;
+                       const isPrim = (isImgPrimary(img) || (!images.some(isImgPrimary) && idx === 0));
                   %>
                     <div class="image-manage-card <%= isPrim ? 'is-primary' : '' %>" id="img_card_<%= img.id %>">
                       <img src="<%= imgSrc %>" onerror="this.onerror=null;this.src='/assets/placeholder.svg';" alt="صورة المنتج">
