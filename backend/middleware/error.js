@@ -1,13 +1,24 @@
+// Node.js network-level error codes (connection refused/timed out/DNS
+// failure/etc.) that a raw `net`/`pg-pool` error carries -- these leak
+// internal infrastructure (e.g. "connect ECONNREFUSED 127.0.0.1:5433")
+// just as much as a SQL-level error leaks schema details.
+const NETWORK_ERROR_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH', 'EPIPE']);
+
 /**
  * A `pg` driver error carries fields like code (SQLSTATE), severity, table,
  * column, and constraint that plain application-thrown `new Error(...)`
  * objects never have. Used to tell "an intentional, Arabic, user-facing
  * business error" apart from "a raw database error whose .message can
  * contain table/column/constraint names" -- the latter must never reach
- * the client as-is.
+ * the client as-is. Also catches connection-level failures (ECONNREFUSED
+ * and friends), which leak host/port infrastructure details the same way.
  */
 function isRawDatabaseError(err) {
-  return Boolean(err && (err.severity || err.table || err.constraint || (err.code && /^[0-9A-Z]{5}$/.test(err.code))));
+  if (!err) return false;
+  if (err.severity || err.table || err.constraint) return true;
+  if (err.code && /^[0-9A-Z]{5}$/.test(err.code)) return true;
+  if (err.code && NETWORK_ERROR_CODES.has(err.code)) return true;
+  return false;
 }
 
 /**
