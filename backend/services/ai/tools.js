@@ -151,27 +151,27 @@ async function updateTaskStatus({ taskId, status }) {
   return await getTasks();
 }
 
-function requireReadPermission(permissionKey) {
-  if (!hasAiPermission(permissionKey)) {
+async function requireReadPermission(permissionKey) {
+  if (!(await hasAiPermission(permissionKey))) {
     const error = new Error('هذه الأداة غير مفعلة في صلاحيات الذكاء الاصطناعي.');
     error.status = 403;
     throw error;
   }
 }
 
-function proposal(toolName, args, userId, conversationId, preview) {
-  if (!writesEnabled()) {
+async function proposal(toolName, args, userId, conversationId, preview) {
+  if (!(await writesEnabled())) {
     const error = new Error('إجراءات الكتابة معطلة. الذكاء الاصطناعي يعمل بوضع القراءة فقط.');
     error.status = 403;
     throw error;
   }
-  const confirmationId = getRepositories().ai.createConfirmation(
+  const confirmationId = await getRepositories().ai.createConfirmation(
     conversationId || null,
     userId || null,
     toolName,
     JSON.stringify(args || {})
   );
-  logAiActivity({
+  await logAiActivity({
     userId,
     action: 'Proposed write action',
     toolName,
@@ -185,11 +185,11 @@ function proposal(toolName, args, userId, conversationId, preview) {
   return { confirmationId, ...preview };
 }
 
-function updateProductPrice(args, context = {}) {
-  requireReadPermission('edit_products');
-  const product = getProduct({ productId: args.productId });
+async function updateProductPrice(args, context = {}) {
+  await requireReadPermission('edit_products');
+  const product = await getProduct({ productId: args.productId });
   if (!product) throw new Error('المنتج غير موجود.');
-  return proposal('update_product_price', args, context.userId, context.conversationId, {
+  return await proposal('update_product_price', args, context.userId, context.conversationId, {
     action: 'update_product_price',
     affectedType: 'product',
     affectedId: product.id,
@@ -199,13 +199,13 @@ function updateProductPrice(args, context = {}) {
   });
 }
 
-function updateProductStock(args, context = {}) {
-  requireReadPermission('edit_products');
-  const product = getProduct({ productId: args.productId });
+async function updateProductStock(args, context = {}) {
+  await requireReadPermission('edit_products');
+  const product = await getProduct({ productId: args.productId });
   if (!product) throw new Error('المنتج غير موجود.');
   const allowed = ['in_stock', 'in-stock', 'limited', 'limited_stock', 'low_stock', 'out_of_stock', 'out-of-stock'];
   if (!allowed.includes(String(args.stockStatus || ''))) throw new Error('حالة المخزون غير مدعومة.');
-  return proposal('update_product_stock', args, context.userId, context.conversationId, {
+  return await proposal('update_product_stock', args, context.userId, context.conversationId, {
     action: 'update_product_stock',
     affectedType: 'product',
     affectedId: product.id,
@@ -215,11 +215,11 @@ function updateProductStock(args, context = {}) {
   });
 }
 
-function updateProductDescription(args, context = {}) {
-  requireReadPermission('edit_products');
-  const product = getProduct({ productId: args.productId });
+async function updateProductDescription(args, context = {}) {
+  await requireReadPermission('edit_products');
+  const product = await getProduct({ productId: args.productId });
   if (!product) throw new Error('المنتج غير موجود.');
-  return proposal('update_product_description', args, context.userId, context.conversationId, {
+  return await proposal('update_product_description', args, context.userId, context.conversationId, {
     action: 'update_product_description',
     affectedType: 'product',
     affectedId: product.id,
@@ -229,11 +229,11 @@ function updateProductDescription(args, context = {}) {
   });
 }
 
-function updateCategory(args, context = {}) {
-  requireReadPermission('edit_products');
-  const category = getCategory({ categoryId: args.categoryId });
+async function updateCategory(args, context = {}) {
+  await requireReadPermission('edit_products');
+  const category = await getCategory({ categoryId: args.categoryId });
   if (!category) throw new Error('التصنيف غير موجود.');
-  return proposal('update_category', args, context.userId, context.conversationId, {
+  return await proposal('update_category', args, context.userId, context.conversationId, {
     action: 'update_category',
     affectedType: 'category',
     affectedId: category.id,
@@ -247,10 +247,10 @@ function updateCategory(args, context = {}) {
   });
 }
 
-function createDiscount(args, context = {}) {
-  requireReadPermission('modify_store_settings');
+async function createDiscount(args, context = {}) {
+  await requireReadPermission('modify_store_settings');
   if (!args.title_ar) throw new Error('عنوان العرض مطلوب.');
-  return proposal('create_discount', args, context.userId, context.conversationId, {
+  return await proposal('create_discount', args, context.userId, context.conversationId, {
     action: 'create_discount',
     affectedType: 'offer',
     affectedId: 'new',
@@ -265,12 +265,12 @@ function createDiscount(args, context = {}) {
   });
 }
 
-function updateDiscount(args, context = {}) {
-  requireReadPermission('modify_store_settings');
+async function updateDiscount(args, context = {}) {
+  await requireReadPermission('modify_store_settings');
   const repos = getRepositories();
-  const offer = repos.offers.findById(args.offerId);
+  const offer = await repos.offers.findById(args.offerId);
   if (!offer) throw new Error('العرض غير موجود.');
-  return proposal('update_discount', args, context.userId, context.conversationId, {
+  return await proposal('update_discount', args, context.userId, context.conversationId, {
     action: 'update_discount',
     affectedType: 'offer',
     affectedId: offer.id,
@@ -280,14 +280,14 @@ function updateDiscount(args, context = {}) {
   });
 }
 
-function updateStoreSetting(args, context = {}) {
-  requireReadPermission('modify_store_settings');
+async function updateStoreSetting(args, context = {}) {
+  await requireReadPermission('modify_store_settings');
   const repos = getRepositories();
-  const setting = repos.settings.findByKey(args.key);
+  const setting = await repos.settings.findByKey(args.key);
   if (!setting) throw new Error('إعداد المتجر غير موجود.');
   const protectedKeys = new Set(['ai_api_key', 'ai_provider']);
   if (protectedKeys.has(String(args.key))) throw new Error('هذا الإعداد حساس ولا يتم تعديله من أدوات المتجر العامة.');
-  return proposal('update_store_setting', args, context.userId, context.conversationId, {
+  return await proposal('update_store_setting', args, context.userId, context.conversationId, {
     action: 'update_store_setting',
     affectedType: 'setting',
     affectedId: args.key,
@@ -297,10 +297,10 @@ function updateStoreSetting(args, context = {}) {
   });
 }
 
-function createProduct(args, context = {}) {
-  requireReadPermission('create_products');
+async function createProduct(args, context = {}) {
+  await requireReadPermission('create_products');
   if (!args.title) throw new Error('اسم المنتج مطلوب.');
-  return proposal('create_product', args, context.userId, context.conversationId, {
+  return await proposal('create_product', args, context.userId, context.conversationId, {
     action: 'create_product',
     affectedType: 'product',
     affectedId: 'new',
@@ -315,11 +315,11 @@ function createProduct(args, context = {}) {
   });
 }
 
-function deleteProduct(args, context = {}) {
-  requireReadPermission('delete_products');
-  const product = getProduct({ productId: args.productId });
+async function deleteProduct(args, context = {}) {
+  await requireReadPermission('delete_products');
+  const product = await getProduct({ productId: args.productId });
   if (!product) throw new Error('المنتج غير موجود.');
-  return proposal('delete_product', args, context.userId, context.conversationId, {
+  return await proposal('delete_product', args, context.userId, context.conversationId, {
     action: 'delete_product',
     affectedType: 'product',
     affectedId: product.id,
@@ -329,12 +329,12 @@ function deleteProduct(args, context = {}) {
   });
 }
 
-function publishContent(args, context = {}) {
-  requireReadPermission('modify_store_settings');
+async function publishContent(args, context = {}) {
+  await requireReadPermission('modify_store_settings');
   const repos = getRepositories();
-  const page = repos.cms.findPageBySlug(args.pageId) || repos.cms.findPageById(args.pageId);
+  const page = (await repos.cms.getPageBySlug(args.pageId)) || (await repos.cms.getPageById(args.pageId));
   if (!page) throw new Error('الصفحة غير موجودة.');
-  return proposal('publish_content', args, context.userId, context.conversationId, {
+  return await proposal('publish_content', args, context.userId, context.conversationId, {
     action: 'publish_content',
     affectedType: 'cms_page',
     affectedId: page.id,
@@ -344,11 +344,11 @@ function publishContent(args, context = {}) {
   });
 }
 
-function updateOrderStatus(args, context = {}) {
-  requireReadPermission('edit_orders');
-  const order = getOrder({ orderId: args.orderId });
+async function updateOrderStatus(args, context = {}) {
+  await requireReadPermission('edit_orders');
+  const order = await getOrder({ orderId: args.orderId });
   if (!order) throw new Error('الطلب غير موجود.');
-  return proposal('update_order_status', args, context.userId, context.conversationId, {
+  return await proposal('update_order_status', args, context.userId, context.conversationId, {
     action: 'update_order_status',
     affectedType: 'order',
     affectedId: order.id,
@@ -358,14 +358,14 @@ function updateOrderStatus(args, context = {}) {
   });
 }
 
-function executeConfirmedAction(confirmationId, userId) {
-  if (!writesEnabled()) {
+async function executeConfirmedAction(confirmationId, userId) {
+  if (!(await writesEnabled())) {
     const error = new Error('إجراءات الكتابة معطلة. الذكاء الاصطناعي يعمل بوضع القراءة فقط.');
     error.status = 403;
     throw error;
   }
   const repos = getRepositories();
-  const confirmation = repos.ai.getPendingConfirmation(confirmationId);
+  const confirmation = await repos.ai.getPendingConfirmation(confirmationId);
   if (!confirmation) {
     const error = new Error('طلب التأكيد غير موجود أو تم التعامل معه مسبقًا.');
     error.status = 404;
@@ -378,48 +378,48 @@ function executeConfirmedAction(confirmationId, userId) {
   let affectedId = null;
 
   if (confirmation.tool_name === 'update_product_price') {
-    if (!hasAiPermission('edit_products')) {
+    if (!(await hasAiPermission('edit_products'))) {
       const error = new Error('صلاحية تعديل المنتجات معطلة.');
       error.status = 403;
       throw error;
     }
-    const product = getProduct({ productId: payload.productId });
+    const product = await getProduct({ productId: payload.productId });
     oldValue = { price: product.price };
     newValue = { price: Number(payload.price) };
     affectedType = 'product';
     affectedId = product.id;
-    repos.ai.tools.updateProductPriceDirect(product.id, Number(payload.price));
+    await repos.ai.tools.updateProductPriceDirect(product.id, Number(payload.price));
   } else if (confirmation.tool_name === 'update_product_stock') {
-    if (!hasAiPermission('edit_products')) {
+    if (!(await hasAiPermission('edit_products'))) {
       const error = new Error('صلاحية تعديل المنتجات معطلة.');
       error.status = 403;
       throw error;
     }
-    const product = getProduct({ productId: payload.productId });
+    const product = await getProduct({ productId: payload.productId });
     oldValue = { stock_status: product.stock_status };
     newValue = { stock_status: payload.stockStatus };
     affectedType = 'product';
     affectedId = product.id;
-    repos.ai.tools.updateProductStockDirect(product.id, payload.stockStatus);
+    await repos.ai.tools.updateProductStockDirect(product.id, payload.stockStatus);
   } else if (confirmation.tool_name === 'update_product_description') {
-    if (!hasAiPermission('edit_products')) {
+    if (!(await hasAiPermission('edit_products'))) {
       const error = new Error('صلاحية تعديل المنتجات معطلة.');
       error.status = 403;
       throw error;
     }
-    const product = getProduct({ productId: payload.productId });
+    const product = await getProduct({ productId: payload.productId });
     oldValue = { description: product.description };
     newValue = { description: String(payload.description || '') };
     affectedType = 'product';
     affectedId = product.id;
-    repos.ai.tools.updateProductDescriptionDirect(product.id, String(payload.description || ''));
+    await repos.ai.tools.updateProductDescriptionDirect(product.id, String(payload.description || ''));
   } else if (confirmation.tool_name === 'update_category') {
-    if (!hasAiPermission('edit_products')) {
+    if (!(await hasAiPermission('edit_products'))) {
       const error = new Error('صلاحية تعديل المنتجات معطلة.');
       error.status = 403;
       throw error;
     }
-    const category = getCategory({ categoryId: payload.categoryId });
+    const category = await getCategory({ categoryId: payload.categoryId });
     oldValue = { name_ar: category.name_ar, description_ar: category.description_ar, is_active: category.is_active };
     newValue = {
       name_ar: payload.name_ar || category.name_ar,
@@ -428,9 +428,9 @@ function executeConfirmedAction(confirmationId, userId) {
     };
     affectedType = 'category';
     affectedId = category.id;
-    repos.ai.tools.updateCategoryDirect(category.id, newValue.name_ar, newValue.description_ar, newValue.is_active);
+    await repos.ai.tools.updateCategoryDirect(category.id, newValue.name_ar, newValue.description_ar, newValue.is_active);
   } else if (confirmation.tool_name === 'create_discount') {
-    if (!hasAiPermission('modify_store_settings')) {
+    if (!(await hasAiPermission('modify_store_settings'))) {
       const error = new Error('صلاحية تعديل إعدادات المتجر معطلة.');
       error.status = 403;
       throw error;
@@ -448,18 +448,18 @@ function executeConfirmedAction(confirmationId, userId) {
       applicable_products: payload.applicable_products || '',
       is_active: payload.status === 'active' || payload.is_active ? 1 : 0
     };
-    const result = repos.ai.tools.createDiscountDirect(offer);
+    const result = await repos.ai.tools.createDiscountDirect(offer);
     oldValue = null;
     newValue = offer;
     affectedType = 'offer';
     affectedId = result.lastInsertRowid;
   } else if (confirmation.tool_name === 'update_discount') {
-    if (!hasAiPermission('modify_store_settings')) {
+    if (!(await hasAiPermission('modify_store_settings'))) {
       const error = new Error('صلاحية تعديل إعدادات المتجر معطلة.');
       error.status = 403;
       throw error;
     }
-    const offer = repos.offers.findById(payload.offerId);
+    const offer = await repos.offers.findById(payload.offerId);
     oldValue = { title_ar: offer.title_ar, discount_value: offer.discount_value, status: offer.status, is_active: offer.is_active };
     newValue = {
       title_ar: payload.title_ar || offer.title_ar,
@@ -469,21 +469,21 @@ function executeConfirmedAction(confirmationId, userId) {
     };
     affectedType = 'offer';
     affectedId = offer.id;
-    repos.ai.tools.updateDiscountDirect(offer.id, newValue.title_ar, newValue.description, newValue.discount_value, newValue.is_active);
+    await repos.ai.tools.updateDiscountDirect(offer.id, newValue.title_ar, newValue.description, newValue.discount_value, newValue.is_active);
   } else if (confirmation.tool_name === 'update_store_setting') {
-    if (!hasAiPermission('modify_store_settings')) {
+    if (!(await hasAiPermission('modify_store_settings'))) {
       const error = new Error('صلاحية تعديل إعدادات المتجر معطلة.');
       error.status = 403;
       throw error;
     }
-    const setting = repos.settings.findByKey(payload.key);
+    const setting = await repos.settings.findByKey(payload.key);
     oldValue = { value: setting.value };
     newValue = { value: String(payload.value || '') };
     affectedType = 'setting';
     affectedId = payload.key;
-    repos.settings.upsert(payload.key, newValue.value);
+    await repos.settings.upsert(payload.key, newValue.value);
   } else if (confirmation.tool_name === 'create_product') {
-    if (!hasAiPermission('create_products')) {
+    if (!(await hasAiPermission('create_products'))) {
       const error = new Error('صلاحية إنشاء المنتجات معطلة.');
       error.status = 403;
       throw error;
@@ -504,54 +504,54 @@ function executeConfirmedAction(confirmationId, userId) {
       stock_status: payload.stock_status || 'in_stock',
       is_active: payload.is_active ? 1 : 0
     };
-    const result = repos.ai.tools.createProductDirect(product);
+    const result = await repos.ai.tools.createProductDirect(product);
     oldValue = null;
     newValue = product;
     affectedType = 'product';
     affectedId = result.lastInsertRowid;
   } else if (confirmation.tool_name === 'delete_product') {
-    if (!hasAiPermission('delete_products')) {
+    if (!(await hasAiPermission('delete_products'))) {
       const error = new Error('صلاحية حذف المنتجات معطلة.');
       error.status = 403;
       throw error;
     }
-    const product = getProduct({ productId: payload.productId });
+    const product = await getProduct({ productId: payload.productId });
     oldValue = { product_id: product.product_id, title: product.title, price: product.price };
     newValue = null;
     affectedType = 'product';
     affectedId = product.id;
-    repos.ai.tools.deleteProductDirect(product.id);
+    await repos.ai.tools.deleteProductDirect(product.id);
   } else if (confirmation.tool_name === 'publish_content') {
-    if (!hasAiPermission('modify_store_settings')) {
+    if (!(await hasAiPermission('modify_store_settings'))) {
       const error = new Error('صلاحية تعديل إعدادات المتجر معطلة.');
       error.status = 403;
       throw error;
     }
-    const page = repos.cms.findPageBySlug(payload.pageId) || repos.cms.findPageById(payload.pageId);
+    const page = (await repos.cms.getPageBySlug(payload.pageId)) || (await repos.cms.getPageById(payload.pageId));
     oldValue = { is_active: page.is_active };
     newValue = { is_active: 1 };
     affectedType = 'cms_page';
     affectedId = page.id;
-    repos.ai.tools.publishContentDirect(page.id);
+    await repos.ai.tools.publishContentDirect(page.id);
   } else if (confirmation.tool_name === 'update_order_status') {
-    if (!hasAiPermission('edit_orders')) {
+    if (!(await hasAiPermission('edit_orders'))) {
       const error = new Error('صلاحية تعديل الطلبات معطلة.');
       error.status = 403;
       throw error;
     }
-    const order = getOrder({ orderId: payload.orderId });
+    const order = await getOrder({ orderId: payload.orderId });
     oldValue = { status: order.status };
     newValue = { status: payload.status };
     affectedType = 'order';
     affectedId = order.id;
-    repos.ai.tools.updateOrderStatusDirect(order.id, payload.status);
+    await repos.ai.tools.updateOrderStatusDirect(order.id, payload.status);
   } else {
     throw new Error('الأداة غير مدعومة للتنفيذ.');
   }
 
-  repos.ai.confirmAction(confirmationId);
+  await repos.ai.confirmAction(confirmationId);
 
-  logAiActivity({
+  await logAiActivity({
     userId,
     action: 'Confirmed write action',
     toolName: confirmation.tool_name,
