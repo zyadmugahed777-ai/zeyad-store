@@ -126,6 +126,13 @@ DONE, commits `d1078d2`, `f33c40f`, `623666a`, `47f73bf`, `110ff41`, `7a99685`.
 
 Wave 9 closes out every P0/P1 item named in the original task brief (PostgreSQL correctness, async correctness, transactions, financial integrity, auth/identity, admin functionality, media, cart/checkout/coupons, Najm/AI integration). Remaining waves (10-13) are P2 per the brief's own priority ordering: frontend/backend contract, security/performance hardening, SQLite legacy removal (must run last), and final regression.
 
+## Wave 10 — Frontend↔backend contract
+
+DONE (both named concerns already resolved as side effects of earlier waves — verified, not re-fixed).
+
+- **W10-T1 (verified resolved by Wave 8)**: the plan named replacing `zfb-config.js`'s static `exchangeRate: 140` snapshot with live settings. Found that `zfb-core.js`'s `loadDynamicData()` already implements exactly this — it `fetch('/api/settings')` and overlays `window.ZFB_CONFIG.exchangeRate = Number(data.exchange_rate) || 140` (plus store name, contact info, social links, logo) on top of the static fallback. This was silently never working only because `/api/settings` itself 500'd on every call before the Wave 8 fix. Confirmed `exchange_rate` is seeded under the `commerce` settings group (checked against a production backup dump), which `/api/settings`'s `findByGroups([...])` call already includes. No frontend code changes needed — the intended architecture (static fallback + async live overlay) was already correct.
+- **W10-T2 (verified resolved by Wave 1)**: "numeric string handling" — `pg.types.setTypeParser(1700, parseFloat)` registered in Wave 1 already ensures NUMERIC/DECIMAL columns deserialize as JS numbers everywhere in the app. The settings table's `value` column is TEXT regardless of its own `type` field, so this doesn't even apply there directly, but `routes/api/settings.js` already `parseFloat()`s any setting marked `type: 'number'` before returning it — also unaffected by this class of bug.
+
 ## Later waves
 
 Detailed specs for Waves 6-13 will be appended here immediately before each wave starts, following the same root-cause-first process documented in `MASTER-IMPLEMENTATION-PLAN.md`. Reference the relevant audit doc (`BACKEND-AUDIT.md`, `ADMIN-AUDIT.md`, `MEDIA-AUDIT.md`, `NAJM-AUDIT.md`, `SQLITE-LEGACY-AUDIT.md`) for the current known findings feeding each wave — do not re-derive them from scratch.
