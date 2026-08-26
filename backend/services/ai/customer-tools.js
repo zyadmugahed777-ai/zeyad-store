@@ -318,9 +318,19 @@ async function executeCustomerTool(name, args = {}, context = {}) {
         sortBy: args.sort_by || null,
         limit: 8
       });
+      const categoryFallback = (products || []).length > 0 && products[0].isCategoryFallback === true;
+
       return {
         success: true,
         count: (products || []).length,
+        // Tells the model these are NOT real category matches -- the
+        // category search returned zero rows and this list is a site-wide
+        // best-sellers fallback instead. Without this the model has no way
+        // to know the difference and can present an unrelated product as if
+        // it matched the customer's actual request.
+        note: categoryFallback
+          ? 'لم يتم العثور على منتجات مطابقة للتصنيف المطلوب تحديداً. القائمة التالية هي أكثر المنتجات مبيعاً في المتجر بشكل عام وقد لا تطابق طلب العميل، وضّح ذلك له صراحة قبل عرضها.'
+          : null,
         products: (products || []).map(p => ({
           id: p.product_id || p.id,
           product_id: p.product_id || p.id,

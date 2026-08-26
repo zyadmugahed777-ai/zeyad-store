@@ -254,6 +254,7 @@ async function searchProductsHybrid({
   }
 
   // If no rows found with strict category, try fallback search without category only if query was specific
+  let isCategoryFallback = false;
   if ((!rows || rows.length === 0) && finalCategory && parsed.rawKeywords.length > 0) {
     const fallbackSql = `
       SELECT
@@ -268,6 +269,14 @@ async function searchProductsHybrid({
     `;
     try {
       rows = await repos.products.queryForAiSearch(fallbackSql);
+      // This fallback ignores the requested category entirely and pulls
+      // site-wide best-sellers instead. Mark every row so callers (and,
+      // through them, the model) can be honest that these are NOT category
+      // matches -- without this flag they were indistinguishable from a
+      // real category hit, and Najm could present an unrelated best-seller
+      // (e.g. a kitchen appliance for a bedroom-furniture query) as if it
+      // matched the customer's actual request.
+      isCategoryFallback = true;
     } catch (_) {
       rows = [];
     }
@@ -334,13 +343,20 @@ async function searchProductsHybrid({
       discountPercent: (p.old_price && p.old_price > p.price) ? Math.round(((p.old_price - p.price) / p.old_price) * 100) : null,
       stock_status: p.stock_status || 'in-stock',
       stockStatusAr: (p.stock_status === 'in-stock' || p.stock_status === 'متوفر') ? 'متوفر' : (p.stock_status === 'out-of-stock' ? 'نفد' : 'طلب مسبق'),
-      rating: p.rating || 4.5,
-      reviews_count: p.reviews_count || 18,
+      // Do NOT fabricate rating/reviews_count/warranty/delivery_time when the
+      // database value is null -- this data becomes grounding context Najm
+      // presents to customers as fact (e.g. a genuinely unspecified warranty
+      // being confidently quoted as "معتمد لمدة سنتين"). Pass the real value
+      // through, null and all; ratingScore above already has its own
+      // internal-only default for ranking math and is never exposed here.
+      rating: p.rating,
+      reviews_count: p.reviews_count,
       main_image: p.main_image || 'assets/placeholder.svg',
-      warranty: p.warranty || 'ضمان معتمد سنتين',
-      delivery_time: p.delivery_time || '2-5 أيام عمل',
+      warranty: p.warranty || null,
+      delivery_time: p.delivery_time || null,
       url: `product.html?id=${p.product_id || p.id}`,
-      score: totalScore
+      score: totalScore,
+      isCategoryFallback
     };
   });
 
@@ -371,8 +387,8 @@ async function getFeaturedRecommendations(limit = 8) {
     discountPercent: p.old_price && p.old_price > p.price ? Math.round(((p.old_price - p.price) / p.old_price) * 100) : null,
     stock_status: p.stock_status || 'in-stock',
     stockStatusAr: (p.stock_status === 'in-stock' || p.stock_status === 'متوفر') ? 'متوفر' : 'طلب مسبق',
-    rating: p.rating || 4.5,
-    reviews_count: p.reviews_count || 24,
+    rating: p.rating,
+    reviews_count: p.reviews_count,
     main_image: p.main_image || 'assets/placeholder.svg',
     category_name: p.category_name,
     category_slug: p.category_slug,
@@ -396,8 +412,8 @@ async function getComplementaryRecommendations(productId, categorySlug, limit = 
     discountPercent: p.old_price && p.old_price > p.price ? Math.round(((p.old_price - p.price) / p.old_price) * 100) : null,
     stock_status: p.stock_status || 'in-stock',
     stockStatusAr: (p.stock_status === 'in-stock' || p.stock_status === 'متوفر') ? 'متوفر' : 'طلب مسبق',
-    rating: p.rating || 4.5,
-    reviews_count: p.reviews_count || 12,
+    rating: p.rating,
+    reviews_count: p.reviews_count,
     main_image: p.main_image || 'assets/placeholder.svg',
     category_name: p.category_name,
     url: `product.html?id=${p.product_id || p.id}`
