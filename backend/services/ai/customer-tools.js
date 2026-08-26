@@ -684,7 +684,7 @@ async function executeCustomerTool(name, args = {}, context = {}) {
 
       const customer = typeof draft.customer_payload === 'string' ? JSON.parse(draft.customer_payload) : draft.customer_payload;
       const items = typeof draft.items_payload === 'string' ? JSON.parse(draft.items_payload) : draft.items_payload;
-      const orderId = generateOrderId();
+      const orderId = await generateOrderId();
 
       await repos.orders.createCustomerOrder({
         order_id: orderId,

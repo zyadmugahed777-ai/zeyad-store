@@ -232,7 +232,7 @@ router.post('/', async (req, res, next) => {
       }
 
       // Insert Order record with complete snapshot
-      const orderIdStr = generateOrderId();
+      const orderIdStr = await generateOrderId();
       const orderDbId = await repos.orders.create({
         order_id: orderIdStr,
         customer_id: customerId,
