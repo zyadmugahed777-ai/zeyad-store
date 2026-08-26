@@ -443,7 +443,7 @@ router.post('/:id/edit', productUploadHandler, async (req, res) => {
 
     // Ensure at least one image is primary if images exist
     const remainingImages = await productRepo.findImages(productId);
-    if (remainingImages.length > 0 && !remainingImages.some(img => img.is_primary === 1)) {
+    if (remainingImages.length > 0 && !remainingImages.some(img => img.is_primary === true || img.is_primary === 1)) {
       await productRepo.setPrimaryImage(productId, remainingImages[0].id);
     }
 

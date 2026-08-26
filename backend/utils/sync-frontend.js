@@ -59,8 +59,8 @@ async function syncFrontend() {
         video: p.video || '',
         colors: colors.map(c => ({ name: c.name, hex: c.hex })),
         sizes: [],
-        isNew: p.is_new === 1,
-        isBestSeller: p.is_best_seller === 1,
+        isNew: p.is_new === true || p.is_new === 1,
+        isBestSeller: p.is_best_seller === true || p.is_best_seller === 1,
         description: p.description || '',
         specs: specs.map(s => ({ label: s.label, value: s.value })),
         faq: faq.map(f => ({ q: f.q, a: f.a }))

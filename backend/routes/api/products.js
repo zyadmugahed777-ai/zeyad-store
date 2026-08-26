@@ -110,7 +110,7 @@ router.get('/:id', async (req, res, next) => {
   try {
     const pid = String(req.params.id || '').trim();
     const product = await productService.getProductById(pid);
-    if (!product || product.is_active === 0) {
+    if (!product || !product.is_active) {
       return res.status(404).json({ success: false, error: 'المنتج غير موجود' });
     }
 

@@ -97,7 +97,7 @@ class CmsService {
   async saveDraftElement(pageId, elementKey, elementData, userId = null) {
     const page = await this.getPageById(pageId);
     if (!page) throw new Error(`Page not found: ${pageId}`);
-    if (page.editable === 0) throw new Error(`Page "${page.slug}" is a protected system page and cannot be edited via Visual CMS.`);
+    if (page.editable === false || page.editable === 0) throw new Error(`Page "${page.slug}" is a protected system page and cannot be edited via Visual CMS.`);
 
     const key = String(elementKey).trim();
     if (!key) throw new Error('Element key is required');
@@ -142,7 +142,7 @@ class CmsService {
   async publishPage(pageId, userId = null) {
     const page = await this.getPageById(pageId);
     if (!page) throw new Error(`Page not found: ${pageId}`);
-    if (page.editable === 0) throw new Error(`Page "${page.slug}" is a protected system page and cannot be published.`);
+    if (page.editable === false || page.editable === 0) throw new Error(`Page "${page.slug}" is a protected system page and cannot be published.`);
 
     const drafts = (await this.getPageDrafts(pageId)) || [];
     const currentPublished = await this.repo.getPublishedByPage(pageId);

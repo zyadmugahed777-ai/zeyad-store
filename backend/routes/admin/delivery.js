@@ -14,9 +14,9 @@ router.get('/', async (req, res) => {
 
     const stats = {
       totalPolicies: policies.length,
-      activePolicies: policies.filter(p => p.is_active === 1).length,
+      activePolicies: policies.filter(p => p.is_active === true || p.is_active === 1).length,
       totalProvinces: provinces.length,
-      activeProvinces: provinces.filter(p => p.is_active === 1).length
+      activeProvinces: provinces.filter(p => p.is_active === true || p.is_active === 1).length
     };
 
     res.render('admin/delivery/index', {

@@ -16,7 +16,7 @@ router.get('/', async (req, res) => {
       return res.redirect('/admin/pages');
     }
 
-    if (cmsPage.editable === 0) {
+    if (cmsPage.editable === false || cmsPage.editable === 0) {
       req.session.flash = { type: 'warning', message: `الصفحة "${cmsPage.title_ar}" صفحة نظام محمية ولا يمكن تحريرها عبر المحرر المرئي.` };
       return res.redirect('/admin/pages');
     }

@@ -12,6 +12,15 @@ const errorHandler = require('./middleware/error');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Node >=15 terminates the process on an unhandled promise rejection.
+// The codebase has many fire-and-forget async calls (consultations, quotes,
+// designs, contact, newsletter, settings saves, syncFrontend(), AI admin
+// writes); until those are all individually audited and awaited, log
+// rejections instead of crashing the whole server on one bad call site.
+process.on('unhandledRejection', (reason) => {
+  console.error('[UnhandledRejection]', reason instanceof Error ? reason.stack : reason);
+});
+
 // =============================================
 // MIDDLEWARE
 // =============================================

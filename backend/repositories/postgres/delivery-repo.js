@@ -246,14 +246,14 @@ class PostgresDeliveryRepo extends PostgresBaseRepository {
    * @returns {Object}
    */
   async getStats() {
-    const policies = this.findPolicies({ activeOnly: false });
-    const provinces = this.findProvinces(false);
+    const policies = await this.findPolicies({ activeOnly: false });
+    const provinces = await this.findProvinces(false);
 
     return {
       totalPolicies: policies.length,
-      activePolicies: policies.filter(p => p.is_active === 1).length,
+      activePolicies: policies.filter(p => p.is_active === true || p.is_active === 1).length,
       totalProvinces: provinces.length,
-      activeProvinces: provinces.filter(p => p.is_active === 1).length
+      activeProvinces: provinces.filter(p => p.is_active === true || p.is_active === 1).length
     };
   }
 }

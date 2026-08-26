@@ -129,8 +129,8 @@ class ProductService {
       }
       if (min_price) filtered = filtered.filter(p => p.price >= parseFloat(min_price));
       if (max_price) filtered = filtered.filter(p => p.price <= parseFloat(max_price));
-      if (is_new) filtered = filtered.filter(p => p.is_new === 1);
-      if (is_best_seller) filtered = filtered.filter(p => p.is_best_seller === 1);
+      if (is_new) filtered = filtered.filter(p => p.is_new === true || p.is_new === 1);
+      if (is_best_seller) filtered = filtered.filter(p => p.is_best_seller === true || p.is_best_seller === 1);
 
       const total = filtered.length;
       const paginated = filtered.slice(offset, offset + limit);

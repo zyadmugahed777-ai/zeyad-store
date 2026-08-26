@@ -628,7 +628,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
 
       await this.db.prepare('DELETE FROM product_images WHERE id = ? AND product_id = ?').run(imageId, productId);
 
-      if (deletedImg.is_primary === 1) {
+      if (deletedImg.is_primary === true || deletedImg.is_primary === 1) {
         const remaining = await this.db.prepare('SELECT id FROM product_images WHERE product_id = ? ORDER BY sort_order ASC, id ASC LIMIT 1').get(productId);
         if (remaining) {
           await this.db.prepare('UPDATE product_images SET is_primary = 1 WHERE id = ?').run(remaining.id);
@@ -780,7 +780,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
       for (const p of products) {
         const pImages = await this.db.prepare('SELECT id, is_primary FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC, id ASC').all(p.id);
         if (pImages.length > 0) {
-          const hasPrimary = pImages.some(img => img.is_primary === 1);
+          const hasPrimary = pImages.some(img => img.is_primary === true || img.is_primary === 1);
           if (!hasPrimary) {
             await this.db.prepare('UPDATE product_images SET is_primary = 1 WHERE id = ?').run(pImages[0].id);
             fixed++;
