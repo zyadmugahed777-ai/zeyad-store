@@ -5,16 +5,29 @@ const path = require('path');
 const sharp = require('sharp');
 const { getRepositories } = require('../../repositories');
 const upload = require('../../middleware/upload');
+const { UPLOAD_DIR } = upload;
 const { requireAuth, setFlash, logAction } = require('../../middleware/auth');
 const { parsePagination } = require('../../utils/helpers');
 
 router.use(requireAuth);
 
-const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
+// Restrict folder names to a safe charset so a value like "../../etc" can't
+// escape UPLOAD_DIR via path.join (path.join normalizes ".." segments but
+// does not clamp the result to stay inside the base directory).
+function sanitizeFolderName(folder) {
+  const clean = String(folder || 'general').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  return clean || 'general';
+}
+
+const UPLOADS_ROOT = path.resolve(UPLOAD_DIR, '..');
 
 function safeUnlink(mediaPath) {
   if (!mediaPath) return;
-  const filePath = path.join(__dirname, '..', '..', mediaPath.replace(/^\//, ''));
+  const relative = String(mediaPath).replace(/^\//, '');
+  const filePath = path.resolve(UPLOADS_ROOT, relative);
+  // Ensure the resolved path never escapes the app's own uploads directory,
+  // regardless of ".." segments smuggled into the stored path value.
+  if (!filePath.startsWith(UPLOAD_DIR + path.sep) && filePath !== UPLOAD_DIR) return;
   if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
 }
 
@@ -63,7 +76,7 @@ router.post('/upload-ajax', upload.array('files', 20), async (req, res) => {
     }
 
     const { media: mediaRepo } = getRepositories();
-    const folder = (req.body.folder || 'general').trim();
+    const folder = sanitizeFolderName(req.body.folder);
     const destFolder = path.join(UPLOAD_DIR, folder);
     if (!fs.existsSync(destFolder)) fs.mkdirSync(destFolder, { recursive: true });
 

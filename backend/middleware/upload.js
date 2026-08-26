@@ -2,7 +2,14 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
+// Resolve to an absolute path regardless of the process's launch directory.
+// A relative UPLOAD_DIR in .env (e.g. "./uploads") used to resolve against
+// process.cwd(), which silently pointed at a different directory than this
+// file's hardcoded backend/uploads fallback depending on how the server was
+// started, producing two divergent upload trees on disk.
+const UPLOAD_DIR = process.env.UPLOAD_DIR
+  ? path.resolve(__dirname, '..', process.env.UPLOAD_DIR)
+  : path.join(__dirname, '..', 'uploads');
 
 // Ensure upload directories exist
 const dirs = ['', 'products', 'videos', 'banners', 'offers', 'media', 'consultations', 'quotes', 'reports'];

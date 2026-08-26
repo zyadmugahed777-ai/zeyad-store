@@ -20,11 +20,18 @@ function errorHandler(err, req, res, next) {
 
   // Multer errors (file size, unexpected fields, etc.)
   if (err.name === 'MulterError' || err.code === 'LIMIT_FILE_SIZE') {
-    if (req.originalUrl.startsWith('/api') || req.path.startsWith('/api')) {
-      return res.status(400).json({ success: false, error: err.code === 'LIMIT_FILE_SIZE' ? 'حجم الملف كبير جداً (الحد الأقصى 10MB)' : err.message });
+    // Drain any remaining request body before responding -- if the client is
+    // still streaming a rejected (oversized) upload when we respond, some
+    // browsers/proxies see that as a connection reset rather than our actual
+    // error response.
+    if (!req.readableEnded) {
+      req.resume();
     }
-    const flashMsg = err.code === 'LIMIT_FILE_SIZE' 
-      ? 'حجم الملف كبير جداً (الحد الأقصى 10MB لكل صورة)' 
+    if (req.originalUrl.startsWith('/api') || req.path.startsWith('/api')) {
+      return res.status(400).json({ success: false, error: err.code === 'LIMIT_FILE_SIZE' ? 'حجم الملف كبير جداً (الحد الأقصى 50MB)' : err.message });
+    }
+    const flashMsg = err.code === 'LIMIT_FILE_SIZE'
+      ? 'حجم الملف كبير جداً (الحد الأقصى 50MB)'
       : `خطأ في رفع الملفات: ${err.message}`;
     if (req.session) {
       req.session.flash = { type: 'danger', message: flashMsg };

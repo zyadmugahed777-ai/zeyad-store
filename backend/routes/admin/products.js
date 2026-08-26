@@ -5,7 +5,7 @@ const sharp = require('sharp');
 const { getRepositories } = require('../../repositories');
 const { productService } = require('../../services/product-service');
 const { parsePagination } = require('../../utils/helpers');
-const { uploadProductMedia } = require('../../middleware/upload');
+const { uploadProductMedia, UPLOAD_DIR } = require('../../middleware/upload');
 const { setFlash, requireAuth } = require('../../middleware/auth');
 const { syncFrontend } = require('../../utils/sync-frontend');
 const { invalidateProductCache } = require('../api/products');
@@ -18,7 +18,7 @@ router.use(requireAuth);
  * Returns public web path: '/uploads/products/filename.webp'
  */
 async function processUploadedProductImage(file) {
-  const uploadDir = path.join(__dirname, '..', '..', 'uploads', 'products');
+  const uploadDir = path.join(UPLOAD_DIR, 'products');
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
   }
@@ -65,7 +65,7 @@ async function processUploadedProductImage(file) {
  */
 function processUploadedProductVideo(file) {
   if (!file) return null;
-  const videosDir = path.join(__dirname, '..', '..', 'uploads', 'videos');
+  const videosDir = path.join(UPLOAD_DIR, 'videos');
   if (!fs.existsSync(videosDir)) {
     fs.mkdirSync(videosDir, { recursive: true });
   }
@@ -428,11 +428,24 @@ router.post('/:id/edit', productUploadHandler, async (req, res) => {
     if (processedWebpPaths.length > 0) {
       const existingImages = await productRepo.findImages(productId);
       const currentCount = existingImages.length;
+      let newPrimaryImageId = null;
 
       for (let idx = 0; idx < processedWebpPaths.length; idx++) {
         const imgPath = processedWebpPaths[idx];
-        const isPrim = (hasNewPrimary && idx === primaryNewIdx) ? 1 : (!hasNewPrimary && currentCount === 0 && idx === 0 ? 1 : 0);
-        await productRepo.addImage(productId, imgPath, currentCount + idx, isPrim);
+        // Never insert with is_primary=1 directly when replacing an existing
+        // primary -- addImage() is a bare INSERT with no clearing logic, so
+        // inserting a second primary row alongside an already-primary
+        // existing image would leave two images marked primary at once.
+        // setPrimaryImage() below clears every other row first.
+        const willBecomePrimary = (hasNewPrimary && idx === primaryNewIdx) || (!hasNewPrimary && currentCount === 0 && idx === 0);
+        const result = await productRepo.addImage(productId, imgPath, currentCount + idx, 0);
+        if (willBecomePrimary) {
+          newPrimaryImageId = result.lastInsertRowid;
+        }
+      }
+
+      if (newPrimaryImageId) {
+        await productRepo.setPrimaryImage(productId, newPrimaryImageId);
       }
     }
 
