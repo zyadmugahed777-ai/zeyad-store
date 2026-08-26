@@ -124,6 +124,16 @@ function createSqliteRepositories() {
 function getRepositories(adapterType, transactionClient) {
   const requestedType = adapterType || currentAdapterType || process.env.DATABASE_TYPE || 'sqlite';
 
+  // A missing/misspelled DATABASE_TYPE env var used to silently fall back to
+  // the frozen legacy SQLite database with zero warning -- the app would
+  // boot and appear to work while actually serving stale, pre-migration
+  // data. Not hard-failing here since some tests/tooling intentionally rely
+  // on the sqlite default with no DATABASE_TYPE set, but this must never be
+  // silent again.
+  if (!adapterType && !currentAdapterType && !process.env.DATABASE_TYPE) {
+    console.error('[repositories] DATABASE_TYPE is not set -- falling back to legacy SQLite. If PostgreSQL was intended, check that .env is present and DATABASE_TYPE=postgres is spelled correctly.');
+  }
+
   if (requestedType === 'postgres' || requestedType === 'postgresql') {
     const { getPgRepositories } = require('./postgres');
     const { getPgPool } = require('../config/pg-database');
