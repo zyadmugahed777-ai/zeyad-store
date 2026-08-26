@@ -726,13 +726,22 @@ async function executeCustomerTool(name, args = {}, context = {}) {
       const rawId = String(args.order_id || '').trim();
       const phone = String(args.phone || '').trim();
 
+      // Order IDs are sequential (ZFB-YYYY-NNNNNN), so without a mandatory
+      // phone check this endpoint is a full order-enumeration IDOR: anyone
+      // who guesses or increments an order_id gets that customer's status,
+      // total, items, and city. The phone check must never be skippable --
+      // it was previously only enforced `if (phone)` was even provided.
+      if (!phone) {
+        return { success: false, error: 'يرجى إدخال رقم الهاتف المسجل في الطلب لأسباب أمنية.' };
+      }
+
       const order = await repos.orders.findSingleOrderForAiTracking(rawId);
 
       if (!order) {
         return { success: false, error: 'لم يتم العثور على طلب بهذا الرقم. تأكد من صحة رقم الطلب.' };
       }
 
-      if (phone && !order.customer_phone.includes(phone) && !phone.includes(order.customer_phone)) {
+      if (!order.customer_phone.includes(phone) && !phone.includes(order.customer_phone)) {
         return { success: false, error: 'رقم الهاتف المدخل لا يتطابق مع الرقم المسجل في الطلب لأسباب أمنية.' };
       }
 
