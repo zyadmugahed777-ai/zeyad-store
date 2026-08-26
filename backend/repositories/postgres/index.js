@@ -35,73 +35,98 @@ const PostgresSessionRepo = require('./session-repo');
 
 let pgInstance = null;
 
-function getPgRepositories() {
+/**
+ * Build a fresh repository bundle bound to a specific pool or client.
+ * Used both for the cached pool-bound singleton and for building a
+ * transaction-scoped bundle bound to a checked-out client, so that writes
+ * made through repos.* inside a transaction actually run on the same
+ * connection as the transaction's BEGIN/COMMIT/ROLLBACK instead of
+ * silently autocommitting on the pool.
+ * @param {import('pg').Pool|import('pg').PoolClient} poolOrClient
+ */
+function buildRepoBundle(poolOrClient) {
+  const tx = new PostgresTransactionManager(poolOrClient);
+
+  const bundle = {
+    settings: new PostgresSettingsRepo(poolOrClient),
+    branches: new PostgresBranchRepo(poolOrClient),
+    newsletter: new PostgresNewsletterRepo(poolOrClient),
+    categories: new PostgresCategoryRepo(poolOrClient),
+    departments: new PostgresDepartmentRepo(poolOrClient),
+    products: new PostgresProductRepo(poolOrClient),
+    customers: new PostgresCustomerRepo(poolOrClient),
+    orders: new PostgresOrderRepo(poolOrClient),
+    carts: new PostgresCartRepo(poolOrClient),
+    coupons: new PostgresCouponRepo(poolOrClient),
+    notifications: new PostgresNotificationRepo(poolOrClient),
+    customerRequests: new PostgresCustomerRequestRepo(poolOrClient),
+    customerReports: new PostgresCustomerReportRepo(poolOrClient),
+    cms: new PostgresCmsRepo(poolOrClient),
+    delivery: new PostgresDeliveryRepo(poolOrClient),
+    addresses: new PostgresAddressRepo(poolOrClient),
+    media: new PostgresMediaRepo(poolOrClient),
+    auth: new PostgresAuthRepo(poolOrClient),
+    admin: new PostgresAdminRepo(poolOrClient),
+    ai: new PostgresAiRepo(poolOrClient),
+    banners: new PostgresBannerRepo(poolOrClient),
+    offers: new PostgresOfferRepo(poolOrClient),
+    wishlists: new PostgresWishlistRepo(poolOrClient),
+    sessions: new PostgresSessionRepo(poolOrClient),
+    tx,
+    transactionManager: tx
+  };
+
+  // Convenient non-enumerable aliases
+  const aliases = {
+    cart: bundle.carts,
+    wishlist: bundle.wishlists,
+    session: bundle.sessions,
+    banner: bundle.banners,
+    offer: bundle.offers,
+    coupon: bundle.coupons,
+    order: bundle.orders,
+    product: bundle.products,
+    customer: bundle.customers,
+    category: bundle.categories,
+    department: bundle.departments,
+    setting: bundle.settings,
+    branch: bundle.branches
+  };
+
+  for (const [alias, repo] of Object.entries(aliases)) {
+    Object.defineProperty(bundle, alias, {
+      value: repo,
+      writable: true,
+      configurable: true,
+      enumerable: false
+    });
+  }
+
+  return bundle;
+}
+
+/**
+ * Get the cached pool-bound repository singleton, or -- when a client is
+ * passed (typically from PostgresTransactionManager.run()'s callback) --
+ * build a fresh, uncached bundle bound to that client so writes route
+ * through the active transaction.
+ * @param {import('pg').PoolClient} [transactionClient]
+ */
+function getPgRepositories(transactionClient) {
+  if (transactionClient) {
+    return buildRepoBundle(transactionClient);
+  }
+
   const pool = getPgPool();
   if (pgInstance && !pool.ended) {
     return pgInstance;
   }
 
-  const tx = new PostgresTransactionManager(pool);
+  pgInstance = buildRepoBundle(pool);
+  return pgInstance;
+}
 
-    pgInstance = {
-      settings: new PostgresSettingsRepo(pool),
-      branches: new PostgresBranchRepo(pool),
-      newsletter: new PostgresNewsletterRepo(pool),
-      categories: new PostgresCategoryRepo(pool),
-      departments: new PostgresDepartmentRepo(pool),
-      products: new PostgresProductRepo(pool),
-      customers: new PostgresCustomerRepo(pool),
-      orders: new PostgresOrderRepo(pool),
-      carts: new PostgresCartRepo(pool),
-      coupons: new PostgresCouponRepo(pool),
-      notifications: new PostgresNotificationRepo(pool),
-      customerRequests: new PostgresCustomerRequestRepo(pool),
-      customerReports: new PostgresCustomerReportRepo(pool),
-      cms: new PostgresCmsRepo(pool),
-      delivery: new PostgresDeliveryRepo(pool),
-      addresses: new PostgresAddressRepo(pool),
-      media: new PostgresMediaRepo(pool),
-      auth: new PostgresAuthRepo(pool),
-      admin: new PostgresAdminRepo(pool),
-      ai: new PostgresAiRepo(pool),
-      banners: new PostgresBannerRepo(pool),
-      offers: new PostgresOfferRepo(pool),
-      wishlists: new PostgresWishlistRepo(pool),
-      sessions: new PostgresSessionRepo(pool),
-      tx,
-      transactionManager: tx
-    };
-
-    // Convenient non-enumerable aliases
-    const aliases = {
-      cart: pgInstance.carts,
-      wishlist: pgInstance.wishlists,
-      session: pgInstance.sessions,
-      banner: pgInstance.banners,
-      offer: pgInstance.offers,
-      coupon: pgInstance.coupons,
-      order: pgInstance.orders,
-      product: pgInstance.products,
-      customer: pgInstance.customers,
-      category: pgInstance.categories,
-      department: pgInstance.departments,
-      setting: pgInstance.settings,
-      branch: pgInstance.branches
-    };
-
-    for (const [alias, repo] of Object.entries(aliases)) {
-      Object.defineProperty(pgInstance, alias, {
-        value: repo,
-        writable: true,
-        configurable: true,
-        enumerable: false
-      });
-    }
-
-    return pgInstance;
-  }
-
-  function resetPgRepositories() {
+function resetPgRepositories() {
   pgInstance = null;
 }
 

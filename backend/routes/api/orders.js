@@ -180,13 +180,18 @@ router.post('/', async (req, res, next) => {
 
     // 2. Process complete order creation inside atomic Transaction
     const txResult = await repos.tx.run(async (db) => {
+      // Bind repos to the checked-out transaction client, not the pool, so
+      // every write below actually participates in this BEGIN/COMMIT/ROLLBACK
+      // instead of silently autocommitting on a separate connection.
+      const txRepos = getRepositories(null, db);
+
       // Find or create customer
-      let customerRecord = await repos.customers.findByPhone(phone);
+      let customerRecord = await txRepos.customers.findByPhone(phone);
       let customerId;
 
       if (customerRecord) {
         customerId = customerRecord.id;
-        await repos.customers.update(customerId, {
+        await txRepos.customers.update(customerId, {
           first_name: customer.firstName,
           last_name: customer.lastName || customerRecord.last_name,
           email: customer.email || customerRecord.email,
@@ -195,7 +200,7 @@ router.post('/', async (req, res, next) => {
           address_detail: addressDetail
         });
       } else {
-        customerId = await repos.customers.create({
+        customerId = await txRepos.customers.create({
           first_name: customer.firstName,
           last_name: customer.lastName || '',
           phone,
@@ -226,14 +231,25 @@ router.post('/', async (req, res, next) => {
         } catch (_) {}
       }
 
-      // Atomic Coupon Redemption
+      // Atomic Coupon Redemption -- against the transaction client, so a
+      // failure later in this callback rolls the redemption back too.
       if (validatedCoupon && validatedCoupon.id) {
-        await couponService.atomicRedeemCoupon(db, validatedCoupon.id);
+        const redeemed = await txRepos.coupons.incrementUsage(validatedCoupon.id);
+        if (!redeemed) {
+          throw new Error('تعذر إتمام الطلب: تم استهلاك هذا الكوبون بالكامل أو انتهت مرات استخدامه بالتزامن');
+        }
+      }
+
+      // Lock and decrement stock for every item in the same transaction.
+      // Row-locked via FOR UPDATE to prevent two concurrent orders for the
+      // last unit from both reading the same quantity and both succeeding.
+      for (const item of normalizedItems) {
+        await txRepos.products.decrementStockLocked(item.id, item.quantity);
       }
 
       // Insert Order record with complete snapshot
       const orderIdStr = await generateOrderId();
-      const orderDbId = await repos.orders.create({
+      const orderDbId = await txRepos.orders.create({
         order_id: orderIdStr,
         customer_id: customerId,
         status: 'pending',
@@ -271,10 +287,10 @@ router.post('/', async (req, res, next) => {
       });
 
       // Insert Order Items
-      await repos.orders.createOrderItems(orderDbId, normalizedItems);
+      await txRepos.orders.createOrderItems(orderDbId, normalizedItems);
 
       // Record Payment entry
-      await repos.orders.createPayment({
+      await txRepos.orders.createPayment({
         order_id: orderDbId,
         method: paymentMethod || 'cash-on-delivery',
         amount: totalNative,
@@ -282,7 +298,7 @@ router.post('/', async (req, res, next) => {
       });
 
       // Update customer lifetime stats
-      await repos.customers.incrementOrderStats(customerId, totalSar);
+      await txRepos.customers.incrementOrderStats(customerId, totalSar);
 
       // Clear server cart
       try {

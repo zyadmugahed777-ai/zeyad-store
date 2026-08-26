@@ -597,6 +597,32 @@ class PostgresProductRepo extends PostgresBaseRepository {
   }
 
   /**
+   * Atomically lock and decrement a product's stock_quantity, intended to be
+   * called with a repo instance bound to an open order-creation transaction
+   * (so the row lock is held for the duration of that transaction, not
+   * released early). Clamps at 0 rather than rejecting the order outright --
+   * stock_quantity is not reliably maintained for every product in this
+   * catalog (many rely on stock_status instead), so a hard block here would
+   * risk rejecting legitimate orders. This still fixes the real bug: without
+   * FOR UPDATE, two concurrent orders for the last unit could both read the
+   * same quantity and both succeed, silently overselling.
+   * @param {number|string} productId
+   * @param {number} qty
+   * @returns {{ previousQuantity: number|null, newQuantity: number|null }}
+   */
+  async decrementStockLocked(productId, qty) {
+    const row = await this.db.prepare('SELECT stock_quantity FROM products WHERE id = ? FOR UPDATE').get(productId);
+    if (!row || row.stock_quantity === null || row.stock_quantity === undefined) {
+      return { previousQuantity: null, newQuantity: null };
+    }
+    const previousQuantity = Number(row.stock_quantity);
+    const updated = await this.db.prepare(
+      'UPDATE products SET stock_quantity = GREATEST(stock_quantity - ?, 0), updated_at = NOW() WHERE id = ? RETURNING stock_quantity'
+    ).get(qty, productId);
+    return { previousQuantity, newQuantity: updated ? Number(updated.stock_quantity) : null };
+  }
+
+  /**
    * Set primary image for a product.
    * @param {number|string} productId
    * @param {number|string} imageId

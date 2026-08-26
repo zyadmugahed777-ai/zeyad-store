@@ -112,15 +112,26 @@ function createSqliteRepositories() {
  * Get all repository instances (singleton).
  * Defaults to SQLite in production.
  * Supports controlled switching to 'postgres' for shadow testing.
- * 
+ *
  * @param {string} [adapterType] Optional override ('sqlite' | 'postgres')
+ * @param {import('pg').PoolClient} [transactionClient] When on the postgres
+ *   adapter, pass the client handed to a PostgresTransactionManager.run()
+ *   callback to get a fresh, uncached repo bundle bound to that client
+ *   instead of the pool-bound singleton -- so writes made through the
+ *   returned repos actually participate in that open transaction. Ignored
+ *   on the sqlite adapter (legacy/frozen, not in active use).
  */
-function getRepositories(adapterType) {
+function getRepositories(adapterType, transactionClient) {
   const requestedType = adapterType || currentAdapterType || process.env.DATABASE_TYPE || 'sqlite';
 
   if (requestedType === 'postgres' || requestedType === 'postgresql') {
     const { getPgRepositories } = require('./postgres');
     const { getPgPool } = require('../config/pg-database');
+
+    if (transactionClient) {
+      return getPgRepositories(transactionClient);
+    }
+
     const pool = getPgPool();
     if (instance && currentAdapterType === requestedType && !pool.ended) {
       return instance;
