@@ -612,6 +612,7 @@ async function executeCustomerTool(name, args = {}, context = {}) {
       }
 
       const items = (cartItems || []).map(ci => ({
+        id: ci.internal_id,
         product_id: ci.product_id || ci.stored_product_id,
         quantity: ci.quantity,
         title: ci.title,
@@ -676,10 +677,21 @@ async function executeCustomerTool(name, args = {}, context = {}) {
 
     case 'confirm_order': {
       const token = String(args.draft_token || '').trim();
-      const draft = await repos.ai.getUnconfirmedOrderDraftByToken(token);
+      const draft = await repos.ai.getUnconfirmedOrderDraftByToken(token, sessionId || null);
 
       if (!draft) {
         return { success: false, error: 'رمز المسودة غير صالح أو منتهي الصلاحية أو تم تأكيده مسبقاً.' };
+      }
+
+      // Atomically claim the draft before creating anything -- if two
+      // concurrent requests both pass the lookup above (neither has
+      // confirmed yet), only one of them wins this conditional UPDATE.
+      // Claiming first (rather than after createCustomerOrder) is what
+      // actually prevents a duplicate order, not just a duplicate
+      // is_confirmed flag.
+      const claimed = await repos.ai.confirmOrderDraft(draft.id);
+      if (!claimed) {
+        return { success: false, error: 'تم تأكيد هذا الطلب بالفعل من قبل طلب آخر بنفس الرمز.' };
       }
 
       const customer = typeof draft.customer_payload === 'string' ? JSON.parse(draft.customer_payload) : draft.customer_payload;
@@ -692,9 +704,6 @@ async function executeCustomerTool(name, args = {}, context = {}) {
         shipping_fee: draft.shipping_fee,
         total: draft.total
       }, items, customer);
-
-      // Mark draft confirmed
-      await repos.ai.confirmOrderDraft(draft.id);
 
       // Clear Cart
       const cartId = await getActiveCartId(repos, userId, guestId);

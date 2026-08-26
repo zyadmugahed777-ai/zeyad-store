@@ -5,6 +5,7 @@
  * Extracted in Batch 6A (CRITICAL Financial Boundary).
  */
 const PostgresBaseRepository = require('./postgres-base-repository');
+const PostgresProductRepo = require('./product-repo');
 
 class PostgresOrderRepo extends PostgresBaseRepository {
   /**
@@ -599,8 +600,15 @@ class PostgresOrderRepo extends PostgresBaseRepository {
         INSERT INTO order_items (order_id, product_id, product_title, quantity, price, total)
         VALUES (?, ?, ?, ?, ?, ?)
       `);
+      // this.pool here is the transaction client (this is a txRepo instance
+      // created by db.transaction()), so binding a product repo to it keeps
+      // the stock decrement inside the same transaction as the order insert.
+      const txProductRepo = new PostgresProductRepo(this.pool);
       for (const it of items) {
-        insertItem.run(orderDbId, it.product_id, it.title, it.quantity, it.price, it.price * it.quantity);
+        await insertItem.run(orderDbId, it.product_id, it.title, it.quantity, it.price, it.price * it.quantity);
+        if (it.id) {
+          await txProductRepo.decrementStockLocked(it.id, it.quantity);
+        }
       }
     });
 

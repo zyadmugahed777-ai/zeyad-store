@@ -303,8 +303,8 @@ class PostgresAiRepo extends PostgresBaseRepository {
     return this.najmDrafts.getDraftByToken(draftToken);
   }
 
-  async getUnconfirmedOrderDraftByToken(draftToken) {
-    return this.najmDrafts.getUnconfirmedDraftByToken(draftToken);
+  async getUnconfirmedOrderDraftByToken(draftToken, sessionId = null) {
+    return this.najmDrafts.getUnconfirmedDraftByToken(draftToken, sessionId);
   }
 
   async confirmOrderDraft(draftId) {
