@@ -22,12 +22,17 @@ app.use(session({
 
 // Mock admin session middleware
 app.use((req, res, next) => {
+  // middleware/rbac.js resolves permissions from req.session.admin.role_name
+  // (matching what the real loginAdmin() puts in the session). This fixture
+  // used to set "role" and "permissions" instead, which rbac.js never reads,
+  // so rolePermissions[undefined] was [] and every permission-gated route
+  // 403'd -- a stale fixture, not a product bug.
   req.session.admin = {
     id: 1,
     username: 'admin',
     full_name: 'مدير النظام',
-    role: 'superadmin',
-    permissions: '*'
+    role_id: 1,
+    role_name: 'Super Admin'
   };
   next();
 });
@@ -139,7 +144,16 @@ async function startAndTest() {
   console.log(`HTTP Route Summary: ${passed} Passed, ${failed} Failed`);
   console.log(`========================================\n`);
 
-  if (failed > 0) process.exit(1);
+  // Release the database handles this suite opened. Without this the
+  // PostgreSQL pool and the session-store cleanup timer keep the event loop
+  // alive indefinitely, so the process never exits and a runner can only
+  // conclude the suite hung -- even though every check had already passed.
+  try {
+    const { closePgPool } = require('../config/pg-database');
+    await closePgPool();
+  } catch (_) { /* pool may not have been opened */ }
+
+  process.exit(failed > 0 ? 1 : 0);
 }
 
 startAndTest();
