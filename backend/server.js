@@ -23,8 +23,98 @@ process.on('unhandledRejection', (reason) => {
 // =============================================
 // MIDDLEWARE
 // =============================================
-app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors());
+// ---------------------------------------------------------------------------
+// CORS -- restricted to the real production domain.
+//
+// Was unrestricted cors(), which reflects any request Origin back as allowed.
+// credentials is never set to true anywhere in this codebase (confirmed by
+// grep), so browsers never attached the session cookie to a cross-origin
+// request regardless -- the practical exposure was public read endpoints
+// (products/categories/etc, which are public anyway) being fetchable from any
+// origin. Restricting this closes that off with zero behavior change for the
+// site itself, since the storefront and admin panel only ever call same-origin.
+//
+// The domain (zeyad.store) is confirmed by the project owner. Localhost
+// origins stay allowed unconditionally so local development and the test
+// suite are unaffected.
+// ---------------------------------------------------------------------------
+const ALLOWED_ORIGINS = [
+  'https://zeyad.store',
+  'https://www.zeyad.store',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+];
+app.use(cors({
+  origin(origin, callback) {
+    // No Origin header, or the literal opaque origin "null" (sandboxed
+    // contexts, some redirect chains, privacy modes) -- neither identifies a
+    // specific cross-origin actor to block, so there is nothing to restrict.
+    if (!origin || origin === 'null') return callback(null, true);
+    if (ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
+    // A real, specific, disallowed origin. Reject with a controlled error --
+    // never the raw origin string or a stack trace back to the client.
+    const err = new Error('حدث خطأ في الطلب');
+    err.status = 403;
+    return callback(err);
+  }
+}));
+
+// ---------------------------------------------------------------------------
+// Content-Security-Policy -- enabled for the first time.
+//
+// Was contentSecurityPolicy: false. The site relies on inline <script> blocks
+// (27+ across admin views alone), inline style attributes, and inline event
+// handler attributes (onclick etc.) throughout both the storefront and the
+// admin panel. A strict CSP (no unsafe-inline) would break all of that
+// immediately and requires a dedicated nonce-injection pass across every
+// template -- exactly what Wave 11 deferred, and out of scope for a
+// config-only hardening pass.
+//
+// This is the improvement available without touching any template: keep
+// 'unsafe-inline' for script-src and style-src (so nothing currently on the
+// page breaks), but stop allowing script/style/image/font/connect from an
+// arbitrary origin. That still blocks a same-origin-script-tag XSS payload
+// pointed at an attacker-controlled host, since that host is not in the
+// allowlist, while every legitimate resource this site actually loads keeps
+// working. Every origin below was found by grepping the real storefront HTML
+// and every admin EJS view, not assumed:
+//   cdn.jsdelivr.net / unpkg.com        -- remixicon font CSS, Leaflet (storefront)
+//   cdnjs.cloudflare.com                -- Cropper.js (admin media manager)
+//   cdn.tiny.cloud                      -- TinyMCE (admin CMS editor)
+//   cdn.tailwindcss.com                 -- Tailwind (admin theme builder)
+//   fonts.googleapis.com/fonts.gstatic.com -- Google Fonts
+// ---------------------------------------------------------------------------
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: [
+        "'self'", "'unsafe-inline'",
+        'https://cdn.jsdelivr.net', 'https://unpkg.com',
+        'https://cdnjs.cloudflare.com', 'https://cdn.tiny.cloud', 'https://cdn.tailwindcss.com'
+      ],
+      styleSrc: [
+        "'self'", "'unsafe-inline'",
+        'https://fonts.googleapis.com', 'https://cdn.jsdelivr.net',
+        'https://unpkg.com', 'https://cdnjs.cloudflare.com'
+      ],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net', 'data:'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+      connectSrc: ["'self'"],
+      frameSrc: ["'self'"],
+      frameAncestors: ["'self'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      // Explicitly omitted: Helmet includes this by default. It rewrites every
+      // http:// sub-resource request to https://, which breaks asset loading
+      // outright if the origin is ever reached over plain HTTP with no HTTPS
+      // listener behind it -- unverified from this environment (see point 2).
+      // Re-enable once HTTPS termination in front of production is confirmed.
+      upgradeInsecureRequests: null
+    }
+  }
+}));
 app.use(morgan('dev'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
