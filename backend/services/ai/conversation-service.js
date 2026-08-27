@@ -214,6 +214,17 @@ async function generateChatResponse({ conversationId, message, userId }) {
           content: 'نتائج الأدوات (بيانات حقيقية من قاعدة البيانات):\n' + buildContextBlock(roundResults)
         });
       }
+
+      // The loop can end on a round that returned tool calls but no prose --
+      // either the model kept calling tools right up to MAX_TOOL_ROUNDS, or it
+      // answered purely with calls. Without this, content stays empty and the
+      // reply silently degrades to the canned local summary even though the
+      // provider worked and real data was gathered. Ask once more, with no
+      // tools offered, so it has to write the answer.
+      if (!content && executedTools.length) {
+        const closing = await provider.complete({ system, messages });
+        content = closing.text || content;
+      }
     } catch (error) {
       const fallbackResults = await runFallbackTools(message, toolContext, executedTools);
       // Do not echo the provider's raw error into the chat. Upstream messages

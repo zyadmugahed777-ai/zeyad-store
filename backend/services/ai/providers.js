@@ -2,6 +2,38 @@ require('dotenv').config();
 const crypto = require('crypto');
 const { getProviderSettings } = require('./settings-store');
 
+/**
+ * HTTP header values must be ByteString (every code unit <= 255). A bearer
+ * token is ASCII by definition (RFC 6750 b64token: ALPHA / DIGIT / "-._~+/=").
+ *
+ * Found live: the Admin AI's stored token was 137 characters -- the correct
+ * 136-character token with a single Arabic "ؤ" (U+0624) stuck on the front,
+ * a paste artefact from the RTL settings field. fetch() then died with
+ *   "Cannot convert argument to a ByteString because the character at index 7
+ *    has a value of 1572 which is greater than 255"
+ * which names a byte offset in the assembled header and tells the operator
+ * nothing about their token. The assistant silently fell back to canned
+ * answers and reported providerUsed:false with no visible cause.
+ *
+ * Strip what can never legitimately belong in a token, and say so once, rather
+ * than letting an invisible character disable the provider.
+ */
+let warnedAboutTokenChars = false;
+function sanitizeApiToken(raw, label) {
+  if (!raw) return raw;
+  const cleaned = String(raw).trim().replace(/[^\x21-\x7E]/g, '');
+  if (cleaned !== String(raw) && !warnedAboutTokenChars) {
+    warnedAboutTokenChars = true;
+    console.warn(
+      '[AI provider] The stored ' + (label || 'API') + ' token contained ' +
+      (String(raw).length - cleaned.length) + ' character(s) that cannot appear in an ' +
+      'HTTP header (likely whitespace or a stray RTL paste artefact). They were ignored ' +
+      'for this request. Re-save the token in the admin panel to clear it permanently.'
+    );
+  }
+  return cleaned;
+}
+
 class AIProvider {
   constructor(settings) {
     this.settings = settings || {};
@@ -107,7 +139,7 @@ class OpenAICompatibleProvider extends AIProvider {
         'content-type': 'application/json'
       };
       if (this.settings.apiToken) {
-        headers['authorization'] = `Bearer ${this.settings.apiToken}`;
+        headers['authorization'] = `Bearer ${sanitizeApiToken(this.settings.apiToken, 'provider')}`;
       }
 
       const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -156,7 +188,7 @@ class OpenAICompatibleProvider extends AIProvider {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'authorization': `Bearer ${this.settings.apiToken}`
+          'authorization': `Bearer ${sanitizeApiToken(this.settings.apiToken, 'provider')}`
         },
         body: JSON.stringify({
           model: this.settings.model || 'gpt-4o-mini',
@@ -237,7 +269,7 @@ class AnthropicCompatibleProvider extends AIProvider {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-api-key': this.settings.apiToken,
+          'x-api-key': sanitizeApiToken(this.settings.apiToken, 'provider'),
           'anthropic-version': '2023-06-01'
         },
         body: JSON.stringify(bodyPayload),
