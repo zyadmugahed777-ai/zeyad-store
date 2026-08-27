@@ -296,8 +296,13 @@
                       <% if (req.status === 'cancelled') { %><span style="color: #64748b;">ملغي</span><% } %>
                     </td>
                     <td style="padding: 10px; font-size: 12px; color: #64748b;"><%= req.created_at %></td>
-                    <td style="padding: 10px;">
-                      <button onclick="updateRequestStatus('<%= req.id %>', 'resolved')" style="background: #22c55e; color: #fff; border: none; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px;">حل الطلب</button>
+                    <td style="padding: 10px; white-space: nowrap;">
+                      <button type="button" class="req-view-btn"
+                              data-req='<%- JSON.stringify({ id: req.id, request_id: req.request_id, customer_name: req.customer_name, phone: req.phone, category: req.category, request_text: req.request_text, status: req.status, statusLabel: req.statusLabel, admin_notes: req.admin_notes || "", order_id: req.order_id || "", created_at: String(req.created_at || ""), requested_products: req.requested_products || "", quantity: req.quantity || "", budget: req.budget || "", najm_notes: req.najm_notes || "", priority: req.priority || "" }).replace(/'/g, "&#39;") %>'
+                              style="background: #0f6b4f; color: #fff; border: none; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; margin-inline-end: 6px;">عرض / تعديل</button>
+                      <% if (req.status !== 'resolved') { %>
+                      <button type="button" onclick="updateRequestStatus('<%= req.id %>', 'resolved')" style="background: #22c55e; color: #fff; border: none; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px;">حل الطلب</button>
+                      <% } %>
                     </td>
                   </tr>
                 <% }) %>
@@ -306,6 +311,158 @@
           </table>
         </div>
       </section>
+
+      <!-- Request details / edit drawer. The panel previously had no way to
+           read a request's full body or record what was done about it. -->
+      <div id="reqModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:9999; align-items:center; justify-content:center;">
+        <div style="background:#0f172a; color:#e2e8f0; width:min(680px,94vw); max-height:88vh; overflow:auto; border-radius:14px; padding:22px; box-shadow:0 20px 60px rgba(0,0,0,.5);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
+            <h3 style="margin:0; font-size:17px;">تفاصيل الطلب <span id="reqModalId" style="color:#4ade80;"></span></h3>
+            <button type="button" onclick="closeReqModal()" style="background:transparent; border:none; color:#94a3b8; font-size:22px; cursor:pointer; line-height:1;">&times;</button>
+          </div>
+
+          <div id="reqModalBody" style="display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; font-size:13.5px; margin-bottom:16px;"></div>
+
+          <div style="margin-bottom:12px;">
+            <label style="display:block; margin-bottom:6px; font-size:13px; color:#94a3b8;">نص الطلب الكامل</label>
+            <div id="reqModalText" style="background:#1e293b; border-radius:8px; padding:12px; line-height:1.7; white-space:pre-wrap; word-break:break-word;"></div>
+          </div>
+
+          <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+            <div style="flex:1 1 200px;">
+              <label style="display:block; margin-bottom:6px; font-size:13px; color:#94a3b8;">الحالة</label>
+              <select id="reqModalStatus" style="width:100%; background:#1e293b; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:9px 12px; font-size:13.5px;">
+                <option value="pending">معلق</option>
+                <option value="in_progress">جاري المعالجة</option>
+                <option value="resolved">تم الحل</option>
+                <option value="cancelled">ملغي</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <label style="display:block; margin-bottom:6px; font-size:13px; color:#94a3b8;">ملاحظات الإدارة</label>
+            <textarea id="reqModalNotes" rows="4" placeholder="سجّل ما تم بخصوص هذا الطلب..." style="width:100%; background:#1e293b; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:10px 12px; font-size:13.5px; resize:vertical; font-family:inherit;"></textarea>
+          </div>
+
+          <div id="reqModalMsg" style="display:none; padding:9px 12px; border-radius:8px; margin-bottom:12px; font-size:13px;"></div>
+
+          <div style="display:flex; gap:10px; justify-content:flex-start;">
+            <button type="button" id="reqModalSave" onclick="saveRequestChanges()" style="background:#0f6b4f; color:#fff; border:none; padding:9px 20px; border-radius:8px; cursor:pointer; font-size:13.5px; font-weight:600;">حفظ التغييرات</button>
+            <button type="button" onclick="closeReqModal()" style="background:#334155; color:#e2e8f0; border:none; padding:9px 20px; border-radius:8px; cursor:pointer; font-size:13.5px;">إلغاء</button>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        // These talk to PUT /api/admin/ai/customer-requests/:id/status, which
+        // already existed and was simply never called from anywhere.
+        var _reqCurrentId = null;
+
+        function _reqMsg(text, isError) {
+          var box = document.getElementById('reqModalMsg');
+          box.textContent = text;
+          box.style.display = 'block';
+          box.style.background = isError ? 'rgba(239,68,68,.15)' : 'rgba(34,197,94,.15)';
+          box.style.color = isError ? '#fca5a5' : '#86efac';
+        }
+
+        function openReqModal(data) {
+          _reqCurrentId = data.id;
+          document.getElementById('reqModalId').textContent = data.request_id || '';
+          document.getElementById('reqModalText').textContent = data.request_text || '(لا يوجد نص)';
+          document.getElementById('reqModalStatus').value = data.status || 'pending';
+          document.getElementById('reqModalNotes').value = data.admin_notes || '';
+          document.getElementById('reqModalMsg').style.display = 'none';
+
+          var fields = [
+            ['العميل', data.customer_name],
+            ['الهاتف', data.phone],
+            ['الفئة', data.category],
+            ['الأولوية', data.priority],
+            ['رقم الطلب المرتبط', data.order_id],
+            ['المنتجات المطلوبة', data.requested_products],
+            ['الكمية', data.quantity],
+            ['الميزانية', data.budget],
+            ['ملاحظات نجم', data.najm_notes],
+            ['التاريخ', data.created_at]
+          ];
+          var html = '';
+          fields.forEach(function (f) {
+            if (f[1] === undefined || f[1] === null || f[1] === '') return;
+            html += '<div><span style="color:#94a3b8;">' + f[0] + ':</span> <strong style="word-break:break-word;">' +
+                    String(f[1]).replace(/</g, '&lt;') + '</strong></div>';
+          });
+          document.getElementById('reqModalBody').innerHTML = html || '<div style="color:#94a3b8;">لا توجد بيانات إضافية.</div>';
+
+          var m = document.getElementById('reqModal');
+          m.style.display = 'flex';
+        }
+
+        function closeReqModal() {
+          document.getElementById('reqModal').style.display = 'none';
+          _reqCurrentId = null;
+        }
+
+        async function _putRequestStatus(id, status, adminNotes) {
+          var res = await fetch('/api/admin/ai/customer-requests/' + encodeURIComponent(id) + '/status', {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-csrf-token': (window._CSRF || '')
+            },
+            body: JSON.stringify({ status: status, adminNotes: adminNotes })
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok || data.success === false) {
+            throw new Error((data && (data.error || data.message)) || ('فشل الحفظ (HTTP ' + res.status + ')'));
+          }
+          return data;
+        }
+
+        // This is the function the "حل الطلب" button has always called and
+        // which never existed, so the button did nothing at all.
+        async function updateRequestStatus(id, status) {
+          try {
+            await _putRequestStatus(id, status, undefined);
+            location.reload();
+          } catch (err) {
+            alert('تعذر تحديث حالة الطلب: ' + err.message);
+          }
+        }
+
+        async function saveRequestChanges() {
+          if (!_reqCurrentId) return;
+          var btn = document.getElementById('reqModalSave');
+          btn.disabled = true;
+          btn.textContent = 'جارٍ الحفظ...';
+          try {
+            await _putRequestStatus(
+              _reqCurrentId,
+              document.getElementById('reqModalStatus').value,
+              document.getElementById('reqModalNotes').value
+            );
+            _reqMsg('تم حفظ التغييرات بنجاح.', false);
+            setTimeout(function () { location.reload(); }, 700);
+          } catch (err) {
+            _reqMsg(err.message, true);
+            btn.disabled = false;
+            btn.textContent = 'حفظ التغييرات';
+          }
+        }
+
+        document.addEventListener('click', function (e) {
+          var btn = e.target.closest('.req-view-btn');
+          if (btn) {
+            try { openReqModal(JSON.parse(btn.getAttribute('data-req'))); }
+            catch (err) { alert('تعذر قراءة بيانات الطلب.'); }
+          }
+          if (e.target.id === 'reqModal') closeReqModal();
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') closeReqModal();
+        });
+      </script>
     <% } %>
 
     <% if (view === 'conversations') { %>

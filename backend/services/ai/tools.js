@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { getRepositories } = require('../../repositories');
+const { listCustomerRequests, getCustomerRequest, updateCustomerRequestStatus } = require('./customer-requests');
 const { hasAiPermission, writesEnabled } = require('./permissions');
 const { logAiActivity } = require('./activity');
 
@@ -371,7 +372,14 @@ async function executeConfirmedAction(confirmationId, userId) {
     error.status = 404;
     throw error;
   }
-  const payload = JSON.parse(confirmation.payload || '{}');
+  // payload is jsonb on PostgreSQL, so the driver hands it back already
+  // parsed; it is TEXT on the legacy SQLite path. JSON.parse() on the object
+  // stringifies it to "[object Object]" and throws, which meant no confirmed
+  // write action could ever be applied. Accept either shape.
+  const rawPayload = confirmation.payload;
+  const payload = (rawPayload && typeof rawPayload === 'object')
+    ? rawPayload
+    : JSON.parse(rawPayload || '{}');
   let oldValue = null;
   let newValue = null;
   let affectedType = null;
@@ -470,6 +478,23 @@ async function executeConfirmedAction(confirmationId, userId) {
     affectedType = 'offer';
     affectedId = offer.id;
     await repos.ai.tools.updateDiscountDirect(offer.id, newValue.title_ar, newValue.description, newValue.discount_value, newValue.is_active);
+  } else if (confirmation.tool_name === 'update_customer_request') {
+    if (!(await hasAiPermission('edit_customers'))) {
+      const error = new Error('صلاحية تعديل بيانات العملاء معطلة.');
+      error.status = 403;
+      throw error;
+    }
+    const current = await getCustomerRequest(payload.requestId);
+    if (!current) {
+      const error = new Error('لا يوجد طلب بهذا الرقم.');
+      error.status = 404;
+      throw error;
+    }
+    oldValue = { status: current.status, admin_notes: current.admin_notes || null };
+    newValue = { status: payload.status, admin_notes: payload.adminNotes ?? current.admin_notes ?? null };
+    affectedType = 'customer_request';
+    affectedId = current.id;
+    await updateCustomerRequestStatus(payload.requestId, payload.status, payload.adminNotes || '', userId);
   } else if (confirmation.tool_name === 'update_store_setting') {
     if (!(await hasAiPermission('modify_store_settings'))) {
       const error = new Error('صلاحية تعديل إعدادات المتجر معطلة.');
@@ -566,8 +591,63 @@ async function executeConfirmedAction(confirmationId, userId) {
   return { success: true, toolName: confirmation.tool_name, affectedType, affectedId, oldValue, newValue };
 }
 
+/**
+ * Customer-request (human handoff) queue -- the tickets Najm opens when a
+ * customer needs a person. The assistant previously had no access to this
+ * queue at all, so working it was impossible by construction.
+ */
+async function getCustomerRequests(args = {}) {
+  await requireReadPermission('view_customers');
+  const requests = await listCustomerRequests({
+    status: args.status || null,
+    category: args.category || null,
+    search: args.search || '',
+    limit: Math.min(Number(args.limit) || 30, 100)
+  });
+  return (requests || []).map((r) => ({
+    id: r.id,
+    request_id: r.request_id,
+    customer_name: r.customer_name,
+    phone: r.phone,
+    category: r.category,
+    status: r.status,
+    statusLabel: r.statusLabel,
+    request_text: r.request_text,
+    admin_notes: r.admin_notes || null,
+    created_at: r.created_at
+  }));
+}
+
+async function getCustomerRequestDetail(args = {}) {
+  await requireReadPermission('view_customers');
+  if (!args.requestId) throw new Error('معرّف الطلب مطلوب.');
+  const found = await getCustomerRequest(args.requestId);
+  if (!found) return { success: false, error: 'لا يوجد طلب بهذا الرقم.' };
+  return found;
+}
+
+async function updateCustomerRequest(args, context = {}) {
+  await requireReadPermission('edit_customers');
+  if (!args.requestId) throw new Error('معرّف الطلب مطلوب.');
+  if (!args.status) throw new Error('الحالة الجديدة مطلوبة.');
+  const current = await getCustomerRequest(args.requestId);
+  if (!current) throw new Error('لا يوجد طلب بهذا الرقم.');
+
+  return await proposal('update_customer_request', args, context.userId, context.conversationId, {
+    action: 'update_customer_request',
+    affectedType: 'customer_request',
+    affectedId: current.id,
+    oldValue: { status: current.status, admin_notes: current.admin_notes || null },
+    newValue: { status: args.status, admin_notes: args.adminNotes ?? current.admin_notes ?? null },
+    consequences: 'سيتم تحديث حالة تذكرة العميل وملاحظات الإدارة عليها.'
+  });
+}
+
 const registry = {
   get_store_overview: { permission: 'view_analytics', operation: 'read', handler: getStoreOverview },
+  get_customer_requests: { permission: 'view_customers', operation: 'read', handler: getCustomerRequests },
+  get_customer_request_detail: { permission: 'view_customers', operation: 'read', handler: getCustomerRequestDetail },
+  update_customer_request: { permission: 'edit_customers', operation: 'write', handler: updateCustomerRequest },
   get_sales_summary: { permission: 'view_analytics', operation: 'read', handler: getSalesSummary },
   get_top_products: { permission: 'view_analytics', operation: 'read', handler: getTopProducts },
   get_product: { permission: 'view_products', operation: 'read', handler: getProduct },
@@ -645,5 +725,8 @@ module.exports = {
   createOperationalTasks,
   getTasks,
   updateTaskStatus,
-  executeConfirmedAction
+  executeConfirmedAction,
+  getCustomerRequests,
+  getCustomerRequestDetail,
+  updateCustomerRequest
 };

@@ -248,7 +248,7 @@
                 <small class="text-muted" style="font-size: 11px;">تحديد سلوك احتساب التوصيل لهذا المنتج في السلة والدفع</small>
               </div>
 
-              <div style="flex: 0 0 50%; padding: 0 8px; box-sizing: border-box;" id="product_fixed_delivery_div" style="<%= product?.delivery_policy_type === 'fixed' ? 'display:block;' : 'display:none;' %>">
+              <div id="product_fixed_delivery_div" style="flex: 0 0 50%; padding: 0 8px; box-sizing: border-box; <%= product?.delivery_policy_type === 'fixed' ? 'display:block;' : 'display:none;' %>">
                 <label class="form-label">سعر التوصيل المحدد (بالريال السعودي)</label>
                 <input type="number" step="0.01" name="delivery_fixed_fee_sar" class="form-control" value="<%= product ? (product.delivery_fixed_fee_sar || 0) : 0 %>">
               </div>
@@ -263,7 +263,7 @@
                 </select>
               </div>
 
-              <div style="flex: 0 0 50%; padding: 0 8px; box-sizing: border-box;" id="product_installation_fee_div">
+              <div id="product_installation_fee_div" style="flex: 0 0 50%; padding: 0 8px; box-sizing: border-box; <%= String(product?.requires_installation) === '1' ? 'display:block;' : 'display:none;' %>">
                 <label class="form-label">رسوم التركيب المنفصلة (ر.س - اختياري إن لم تكن مشمولة)</label>
                 <input type="number" step="0.01" name="installation_fee_sar" class="form-control" value="<%= product ? (product.installation_fee_sar || 0) : 0 %>">
               </div>
@@ -891,4 +891,25 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 <%- include('../../partials/foot') %>
 
+<script>
+  // Both of these are called by the selects above and were never defined, so
+  // the dependent fields never reacted to a change.
+  function toggleProductDeliveryFields(value) {
+    var box = document.getElementById('product_fixed_delivery_div');
+    if (box) box.style.display = (value === 'fixed') ? 'block' : 'none';
+  }
 
+  function toggleInstallationFeeField(value) {
+    var box = document.getElementById('product_installation_fee_div');
+    if (box) box.style.display = (String(value) === '1') ? 'block' : 'none';
+  }
+
+  // Apply the saved product's own values on load, so opening an existing
+  // product shows the right fields without waiting for a change event.
+  document.addEventListener('DOMContentLoaded', function () {
+    var d = document.getElementById('product_delivery_policy_type');
+    if (d) toggleProductDeliveryFields(d.value);
+    var i = document.getElementById('product_requires_installation');
+    if (i) toggleInstallationFeeField(i.value);
+  });
+</script>

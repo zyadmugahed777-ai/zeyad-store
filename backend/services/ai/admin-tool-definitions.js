@@ -169,6 +169,28 @@ const READ_TOOLS = [
     parameters: { type: 'object', properties: {} }
   },
   {
+    name: 'get_customer_requests',
+    description: 'قائمة تذاكر العملاء (طلبات التحويل البشري) التي أنشأها نجم. استخدمها عند أي سؤال عن طلبات العملاء أو التذاكر المعلقة أو ما يحتاج رداً.',
+    parameters: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', description: "تصفية بالحالة: 'pending' أو 'in_progress' أو 'resolved' أو 'cancelled'. اتركها فارغة للكل" },
+        category: { type: 'string', description: 'تصفية بالفئة' },
+        search: { type: 'string', description: 'بحث نصي في محتوى الطلبات' },
+        limit: { type: 'number', description: 'عدد النتائج (الافتراضي 30)' }
+      }
+    }
+  },
+  {
+    name: 'get_customer_request_detail',
+    description: 'تفاصيل تذكرة عميل واحدة كاملة بالرقم (مثل REQ-2026-7492) أو بالمعرّف الرقمي.',
+    parameters: {
+      type: 'object',
+      properties: { requestId: { type: 'string', description: 'رقم التذكرة أو معرّفها' } },
+      required: ['requestId']
+    }
+  },
+  {
     name: 'get_system_status',
     description: 'حالة النظام الصحية: قاعدة البيانات، الخدمات، التخزين.',
     parameters: { type: 'object', properties: {} }
@@ -305,6 +327,19 @@ const WRITE_TOOLS = [
       type: 'object',
       properties: { pageId: { type: 'string', description: 'معرّف الصفحة أو الـ slug' } },
       required: ['pageId']
+    }
+  },
+  {
+    name: 'update_customer_request',
+    description: 'اقتراح تحديث حالة تذكرة عميل وتسجيل ملاحظات الإدارة عليها (ردّ الموظف على الطلب). يتطلب تأكيد المدير قبل التنفيذ.',
+    parameters: {
+      type: 'object',
+      properties: {
+        requestId: { type: 'string', description: 'رقم التذكرة أو معرّفها' },
+        status: { type: 'string', description: "الحالة الجديدة: 'pending' أو 'in_progress' أو 'resolved' أو 'cancelled'" },
+        adminNotes: { type: 'string', description: 'ملاحظات الإدارة / الرد المسجل على التذكرة' }
+      },
+      required: ['requestId', 'status']
     }
   },
   {
