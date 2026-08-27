@@ -242,6 +242,113 @@ A 10-check harness driving the **real repository bundle from the real factory** 
 
 **What this wave changes about confidence in Waves 1–12**: their fixes are now exercised against a real PostgreSQL server rather than a mock pool, and the app demonstrably serves traffic. But note the lesson — two whole bug classes survived twelve waves of static analysis and were found within minutes of running the thing for real. Any remaining "verified by inspection" claim in this document should be treated as provisional until exercised the same way.
 
+## Phases A–M — full PostgreSQL cutover with the real dataset
+
+Executed against a live PostgreSQL 18 instance (`127.0.0.1:5433`, `zeyad_shadow`) carrying the **full migrated dataset** (73 tables, 7180 rows, 400 products, 33 orders). Commits `00122ea`, `6dd3cd2`, `7f24f37`, `e57ce7c`, `10e9de9`, `8fb9bc1`, `7169b68`, `9a4bfc1`.
+
+The single most important thing this pass established: everything before it was verified against an *empty* schema. The moment real data and real HTTP traffic were involved, a further class of defect appeared that no static analysis and no empty-database run could have surfaced.
+
+### Phase C — a fresh PostgreSQL database could not produce a working admin panel
+
+`postgres-schema.sql` contains **zero** INSERT statements, and `db/seed.sql` is read only by `config/database.js`, the SQLite path. So on PostgreSQL two reference tables were permanently empty:
+
+- **`roles`** — `ensureDefaultAdmin()` hardcodes `role_id: 1` against a foreign key onto `roles(id)`, so the first admin could never be created at all.
+- **`ai_permissions`** — read at runtime by `hasAiPermission()`, and `routes/admin/ai-employee.js` runs AI tools while building its page, so `/admin/ai-employee` rendered a hard error page (*ليست لديك صلاحية تشغيل هذه الأداة*) for a Super Admin.
+
+Added `backend/db/postgres-seed.sql`, transcribed verbatim from the legacy SQLite database (5 roles, 33 role_permissions, 14 ai_permissions), loaded by a new `seedPgReferenceData()`. Nothing invented: the five role names are exactly the keys of `rolePermissions` in `middleware/rbac.js`, which is what actually gates admin routes. Idempotent, so it converges an existing database without overwriting operator changes.
+
+Worth recording: `initPgDatabase()` existed but **nothing ever called it**, which is why the PostgreSQL path had no seeding step to begin with.
+
+**Verified**: emptied `roles`, `role_permissions` and `admin_users`, booted, and watched 5/33/14 rows seed and the default admin get created.
+
+### Phase D — boot ordering, and a session store that was only misnamed
+
+Database setup was two unordered side effects: a synchronous `initDatabase()` at module scope, and a **fire-and-forget `ensureDefaultAdmin()` executed at require time** inside `routes/admin/index.js`. Neither was awaited, so the admin bootstrap raced the seed it depends on. Replaced with an awaited `bootstrapDatabase()` that seeds, then creates the admin, in that order — completing Wave 12's W12-T2, which had been deferred purely because the previous session could not start the server against a real database.
+
+`services/sqlite-session-store.js` → `services/session-store.js`. The store resolves whichever session repository the factory is configured for and is fully async; the "Sqlite" in its name described a coupling it never had, and kept implying SQLite was load-bearing for sessions when it is not.
+
+### Phase A — the async sweep, extended to member calls
+
+The earlier waves' scanner deliberately skipped `repos.x.y()` member calls. That is exactly where the remaining bugs were:
+
+- **`get_store_information` / `get_store_policies`** — `repos.settings.findByKeys()` and `repos.branches.findAll()` both un-awaited, so `settings.map()` and `branches.map()` ran against a Promise and threw `TypeError` on *every* call. Najm could never answer a question about the store's phone, address, payment methods or branches. It only looked like it worked because Wave 9's per-tool error isolation swallowed the throw and returned the hardcoded fallbacks.
+- **`createProvider()`** — `settings = getProviderSettings(true)` assigned a Promise, so `settings.provider` was `undefined` and the switch fell through to `BedrockProvider` holding a Promise as its configuration, silently, regardless of the configured provider. Wave 9 recorded this Bedrock fallthrough as unreachable; it was reachable through exactly here, via `testProvider()` — the admin panel's "test connection" button.
+- **`syncFrontend()`** — rewrites `products_db.js` (~800KB) in full and was called fire-and-forget from 14 admin write paths. Two saves close together produced overlapping runs, each with its own snapshot, and the slower one silently republished older data over newer. Added a serialization guard and awaited all 14 sites.
+
+### Phase B — PostgreSQL type semantics (a real SQLite leak)
+
+SQLite is dynamically typed, so `WHERE id = ? OR request_id = ?` happily compared `'REQ-2026-171613'` against the integer `id` column. PostgreSQL resolves the parameter against the column type *before* the OR can short-circuit:
+
+```
+invalid input syntax for type bigint: "REQ-2026-171613"
+```
+
+Every "look this up by numeric id **or** by business key" query was therefore dead whenever the business key was used — product lookup by `ZFB-...`, order lookup by `order_id`, category/department filtering by slug or Arabic name, support-ticket lookup by `REQ-...`. Scanned all PostgreSQL repositories against real column types from `information_schema`: 22 candidates, **13 genuinely unsafe**, fixed with `CAST(col AS TEXT)` (the idiom the codebase already used elsewhere). The 9 remaining reports are verified safe.
+
+### Phase E — Najm
+
+Beyond the store-info and provider fixes above:
+
+- **`get_customer_request` had no ownership check**, while `request_id` was `REQ-<year>-<4 digits from Math.random()>` — 9000 values, trivially enumerable. Anyone chatting to Najm could walk the space and read every customer's name, request text and admin notes. Added a mandatory phone check matching the pattern Wave 9 established for `track_order`, enforced **in the handler** (the tool schema is only a hint to the model and is never the security boundary).
+- The same tool did not await `getCustomerRequest()`, so `req` was a Promise: always truthy, the not-found guard never fired, and Najm reported a ticket with every field `undefined` for any id at all.
+- `generateRequestId()` now draws 6 digits from `crypto`. `request_id` carries a UNIQUE index, so by the birthday bound the old generator made a hard insert failure on a customer's support ticket more likely than not at ~112 tickets per year.
+- `customer-request-repo.js` hardcoded `REQ-2026-`; every request created from 2027 onward would still have been stamped 2026.
+
+### Phase F — the admin form was discarding stock quantity
+
+Found by asserting on the database after a real admin product create: the form posted `stock_quantity=7`, the row came back `10`. Neither the create nor the edit path ever read the field, so the repository's `: 10` fallback applied to every product in the store.
+
+Survivable while stock was decorative. Not survivable since Wave 3/9 added `decrementStockLocked()` to checkout and to Najm-driven order creation — the number being locked and decremented was one nobody had ever set. Overselling and false out-of-stock both follow, and no admin action could correct either.
+
+### Phase B/H/L — SQLite is gone from the PostgreSQL runtime
+
+A probe over the real server module graph showed, with `DATABASE_TYPE=postgres`, the `better-sqlite3` native driver loaded plus `config/database.js` and **all 36** `repositories/sqlite/*` modules resident in `require.cache`. SQLite was not a dormant fallback; it was loaded on every boot. Three causes, all removed: `repositories/index.js` required the whole SQLite tree at module scope (now behind `loadSqliteModules()`), `server.js` required `initDatabase()` at the top of the file (now inside the guarded branch), and four live files imported `getDb()` and never called it.
+
+**Proof**: driver never required, `config/database.js` not in cache, 0 SQLite repository modules loaded, and `db/zeyad.db-wal`'s mtime is byte-identical across live read *and* write requests.
+
+Classified all 111 files that touch SQLite — 39 required for rollback, 51 test-only, 15 migration/archive, 6 dead (2 removed), and **0 active production dependencies**. `db/zeyad.db`, its WAL/SHM, the three phase backups, all 42 files under `db/backups/`, and `better-sqlite3` in `package.json` are all untouched: the rollback path and the migration tooling still need them.
+
+### Phase I — `npm test` is real now
+
+`package.json`'s test script had always pointed at `tests/run-tests.js`, which **did not exist**. Added the runner with an explicit suite (the `tests/` directory holds ~40 one-off scripts from successive phases; the historical ones are listed under QUARANTINE with a reason each) plus `tests/pg-integration.js`: 24 checks against a live database, one per bug this effort actually found.
+
+Fixed two real defects in `test-http-routes.js` rather than working around them: its mock session set `role`/`permissions` while `rbac.js` reads `role_name` (a stale fixture, not a product bug — the real `loginAdmin()` does set `role_name`), and it never released the pool, so the process hung forever after printing its results.
+
+### Phase J/K — runtime validation and security
+
+Fixed a genuine path-disclosure leak found by driving real HTTP: the repo has no `404.html`, so the 404 handler's `sendFile()` rejected with an ENOENT whose message carries the absolute server path, and `middleware/error.js` only sanitized *database* errors — Node filesystem errors fell through to the "intentional Arabic business message" branch and were returned verbatim, in production too. Added `isRawSystemError()` and a safe 404 fallback.
+
+`npm audit`: 2 high-severity advisories (undici via cheerio, brace-expansion via ejs→jake), both transitive and off the request path, both fixed by semver-compatible updates. Re-audited to 0, re-ran everything with no regressions.
+
+Static security sweep: **0** SQL injections (no request data is interpolated into SQL anywhere), 0 unguarded admin routers (`router.use(requireAuth)` at `admin/index.js:79` covers every mount below it — confirmed live: unauthenticated `/admin/dashboard` 302s to login), 0 committed secrets, 0 unguarded path joins.
+
+### Phase G — database integrity: 20/20
+
+73 tables all present, 49 foreign keys all validated, **0 orphaned rows across every FK relationship**, 0 sequence drift across 67 sequences, 0 duplicate ids, 0 naive timestamps, 0 negative money or quantities, every order has line items. Orders 33 / total 138881, order_items 55 / 138537, payments 16 / 128551.
+
+### Final audit
+
+| Suite | Result |
+|---|---|
+| `npm test` (2 suites, 33 checks) | 33/33 |
+| Phase F admin functionality | 19/19 |
+| Phase G database integrity | 20/20 |
+| Phase J runtime validation | 18/19 |
+| `verify-pg-migration.js` | 83/83 at migration time |
+| `npm audit` | 0 vulnerabilities |
+| 5xx responses in the server log | 0 |
+
+The one open Phase J item is the harness asserting no stack trace in development, where returning one is deliberate; production mode was separately confirmed to return neither a stack nor a path.
+
+`verify-pg-migration.js` re-run *after* all this testing reports 14 count differences — every one in a table the tests write to (`admin_users`, `ai_*`, `audit_logs`, `carts`, `cart_items`, `guest_sessions`, `sessions`, `customer_requests`, `notifications`). Products, orders, order_items, payments, settings, categories and coupons remain identical. That is test drift, not migration drift, and is recorded here rather than dressed up as parity.
+
+### Still open
+
+- **The application is pointed at `zeyad_shadow`, not a production database.** `.env` has `DATABASE_TYPE=postgres`, `PG_DATABASE=zeyad_shadow`, `NODE_ENV=development`. Promoting this to production is an operator decision, not a code change.
+- **CSP and CORS remain as Wave 11 left them** (`contentSecurityPolicy: false`, unrestricted `cors()`), still blocked on the same missing input: the real production domain, and a full inline-script audit.
+- `stock_status` values are inconsistent across the codebase (`in_stock`, `in-stock`, `out-of-stock`, `low_stock`, `limited_stock`). Nothing observed to break because of it, but it is a real latent trap.
+- The ~40 quarantined/unclassified legacy test scripts have not been rewritten; they are excluded from `npm test` with a stated reason each.
+
 ## Later waves
 
 Detailed specs for Waves 6-13 will be appended here immediately before each wave starts, following the same root-cause-first process documented in `MASTER-IMPLEMENTATION-PLAN.md`. Reference the relevant audit doc (`BACKEND-AUDIT.md`, `ADMIN-AUDIT.md`, `MEDIA-AUDIT.md`, `NAJM-AUDIT.md`, `SQLITE-LEGACY-AUDIT.md`) for the current known findings feeding each wave — do not re-derive them from scratch.
