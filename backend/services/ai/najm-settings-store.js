@@ -72,11 +72,14 @@ function normalizeNajmSettings(row, includeSecret = false) {
   }
 
   const token = includeSecret ? decryptSecret(row.encrypted_api_token) : '';
+  // A stored-but-undecryptable token is not the same as an unconfigured one.
+  const tokenStoredButUndecryptable = Boolean(row.encrypted_api_token) && includeSecret && !token;
   return {
     provider: row.provider || 'openrouter',
     model: row.model || 'anthropic/claude-3.5-sonnet',
     apiBaseUrl: row.api_base_url || '',
     apiToken: token,
+    tokenStoredButUndecryptable,
     maskedToken: row.token_hint ? maskSecret('', row.token_hint) : '',
     temperature: Number(row.temperature ?? 0.3),
     maxTokens: Number(row.max_tokens ?? 2048),

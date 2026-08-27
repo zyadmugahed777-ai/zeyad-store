@@ -109,7 +109,15 @@ async function runNajmAgent({
   console.log(`[Najm]   - Provider:   ${najmSettings.provider}`);
   console.log(`[Najm]   - Model:      ${najmSettings.model}`);
   console.log(`[Najm]   - Base URL:   ${najmSettings.apiBaseUrl || 'Default'}`);
-  console.log(`[Najm]   - Token:      ${najmSettings.apiToken ? `Present (${najmSettings.apiToken.length} chars)` : 'Missing'}`);
+  // "Missing" used to cover two very different states: no token configured at
+  // all, and a token that is stored but cannot be decrypted because the
+  // encryption key changed under it. Distinguishing them is the difference
+  // between "go set it up" and "the stored value is unrecoverable, re-enter it".
+  console.log(`[Najm]   - Token:      ${najmSettings.apiToken
+    ? `Present (${najmSettings.apiToken.length} chars)`
+    : (najmSettings.tokenStoredButUndecryptable
+        ? 'STORED BUT UNDECRYPTABLE -- re-enter it in the admin panel'
+        : 'Not configured')}`);
   console.log(`[Najm]   - Tools:      ${najmSettings.enableTools ? 'Enabled' : 'Disabled'}`);
   console.log(`[Najm]   - Vision:     ${najmSettings.enableVision ? 'Enabled' : 'Disabled'}`);
   console.log(`[Najm]   - Active:     ${najmSettings.isActive ? 'Yes' : 'No'}`);

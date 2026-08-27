@@ -42,9 +42,55 @@ function getPgConfig() {
   };
 }
 
+/**
+ * State the connection target out loud, once, on first pool creation.
+ *
+ * Every field in getPgConfig() has a built-in default, so a deployment that
+ * sets none of the PG_* variables still connects successfully -- to
+ * zeyad_shadow, on 127.0.0.1:5433, with an empty password -- and looks
+ * completely healthy while doing it. That is not hypothetical: server.js loads
+ * backend/.env, which carries no PG_* keys at all, so the live connection is
+ * entirely built from these defaults today.
+ *
+ * PG_SHADOW_* also takes precedence over PG_*, so a stray shadow variable left
+ * in an operator's environment silently wins over the real configuration.
+ *
+ * None of that is changed here -- changing connection resolution is an
+ * operator decision. What changes is that it is no longer silent.
+ */
+let announcedTarget = false;
+function announceConnectionTarget(config) {
+  if (announcedTarget) return;
+  announcedTarget = true;
+
+  const usingShadowOverride = Boolean(
+    process.env.PG_SHADOW_HOST || process.env.PG_SHADOW_PORT ||
+    process.env.PG_SHADOW_USER || process.env.PG_SHADOW_DATABASE ||
+    process.env.PG_SHADOW_PASSWORD
+  );
+  const explicit = Boolean(process.env.PG_HOST || process.env.PG_DATABASE || process.env.PG_USER);
+
+  console.log('[PostgreSQL] Connecting to ' + config.database + ' on ' +
+    config.host + ':' + config.port + ' as ' + config.user);
+
+  if (!explicit && !usingShadowOverride) {
+    console.warn('[PostgreSQL] No PG_HOST/PG_DATABASE/PG_USER were set -- this connection is ' +
+      'built entirely from built-in defaults. Set them explicitly for any deployment you ' +
+      'intend to treat as production.');
+  }
+  if (usingShadowOverride) {
+    console.warn('[PostgreSQL] PG_SHADOW_* variables are set and take precedence over PG_*. ' +
+      'Confirm this is intended -- it silently redirects the application away from PG_*.');
+  }
+  if (!config.password) {
+    console.warn('[PostgreSQL] Connecting with an empty password.');
+  }
+}
+
 function getPgPool() {
   if (!pool || pool.ended) {
     const config = getPgConfig();
+    announceConnectionTarget(config);
     pool = new Pool(config);
 
     pool.on('error', (err) => {
