@@ -142,7 +142,16 @@ async function runNajmAgent({
     '3. إذا سأل العميل "أرخص" أو "الأرخص" أو "اقل سعر"، استدعِ search_products مع الفئة السابقة و sort_by: "cheapest" أو استخدم المنتجات السابقة.',
     '4. إذا قال العميل "أضفها للسلة" أو "أريد هذه" أو "ضيفها"، استدعِ add_to_cart بالمنتج الأخير الذي تم الحديث عنه.',
     '5. إذا قال العميل "خليها اثنتين" أو "خلها 2"، استدعِ update_cart بالمنتج الأخير المحدد.',
-    '6. إذا سأل "ما الموجود في سلتي؟" أو "كم الحساب؟"، استدعِ get_cart واعرض تفاصيل السلة والإجمالي الحقيقي.'
+    '6. إذا سأل "ما الموجود في سلتي؟" أو "كم الحساب؟"، استدعِ get_cart واعرض تفاصيل السلة والإجمالي الحقيقي.',
+    // Added after observing the real failure: "ابغى ثلاجة" produced four
+    // qualifying questions (budget, capacity, style, brand) and zero products,
+    // while the more imperative "ورني ثلاجات" searched correctly. A salesperson
+    // shows options first and refines afterwards; asking a battery of questions
+    // before showing anything is exactly the "talks too much" behaviour the
+    // persona is supposed to avoid.
+    '7. إذا ذكر العميل نوع منتج (ثلاجة، غسالة، مكيف، غرفة نوم، مجلس، مطبخ...) فابحث فوراً بـ search_products واعرض له النتائج الحقيقية.',
+    '   لا تسأله عن الميزانية أو المقاس أو الماركة قبل أن تعرض له شيئاً. اعرض أولاً، ثم اسأل سؤالاً واحداً فقط لتضييق الخيارات إن لزم.',
+    '8. كن مختصراً: جملة ترحيب قصيرة، ثم المنتجات، ثم سؤال واحد على الأكثر. لا تكتب قوائم طويلة من الأسئلة.'
   ].join('\n');
 
   let collectedProducts = [];
