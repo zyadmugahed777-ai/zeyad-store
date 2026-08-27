@@ -1,6 +1,11 @@
 /**
  * Zeyad For Business - Session Store
- * A robust, persistent session store for express-session backed by Session Repository.
+ *
+ * A persistent session store for express-session backed by the Session
+ * Repository. Deliberately backend-agnostic: it resolves whichever session
+ * repository the adapter factory is configured for, so it works unchanged on
+ * PostgreSQL and on legacy SQLite. It was previously named SqliteSessionStore,
+ * which described a coupling it never actually had.
  * Preserves Admin, Customer, and Guest sessions across server restarts.
  * Delegates 100% data access to Session Repository.
  */
@@ -8,7 +13,7 @@
 const session = require('express-session');
 const { getRepositories } = require('../repositories');
 
-class SqliteSessionStore extends session.Store {
+class SessionStore extends session.Store {
   constructor(options = {}) {
     super();
     this._sessionRepo = options.sessionRepo || null;
@@ -103,4 +108,4 @@ class SqliteSessionStore extends session.Store {
   }
 }
 
-module.exports = SqliteSessionStore;
+module.exports = SessionStore;
