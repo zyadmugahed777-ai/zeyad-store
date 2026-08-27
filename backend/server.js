@@ -50,6 +50,23 @@ app.get(['/product/:id', '/products/:id', '/p/:id'], (req, res) => {
 // that were never meant to be web-accessible. express.static only ignores
 // dotfiles by default; block these non-dotfile paths explicitly before the
 // static handler ever sees them.
+// The repo root has no 404.html, so sendFile() rejected with an ENOENT whose
+// message contains the absolute server path -- every unmatched route produced
+// an error-handler round trip and leaked the directory layout. Serve the file
+// when it exists and fall back to a plain response when it does not, so a
+// missing asset can never turn a 404 into a 500.
+const NOT_FOUND_PAGE = path.join(__dirname, '..', '404.html');
+function sendNotFound(res) {
+  const fsMod = require('fs');
+  if (fsMod.existsSync(NOT_FOUND_PAGE)) {
+    return res.status(404).sendFile(NOT_FOUND_PAGE);
+  }
+  return res.status(404).type('html').send(
+    '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">' +
+    '<title>غير موجود</title><h1>404</h1><p>الصفحة غير موجودة.</p>'
+  );
+}
+
 const BLOCKED_STATIC_PREFIXES = [
   '/backend', '/node_modules', '/backups', '/docs', '/scratch', '/archive',
   '/ai', '/.git', '/.agent', '/.agents', '/.claude', '/.codex', '/.vscode'
@@ -57,7 +74,7 @@ const BLOCKED_STATIC_PREFIXES = [
 app.use((req, res, next) => {
   const p = req.path.toLowerCase();
   if (BLOCKED_STATIC_PREFIXES.some(prefix => p === prefix || p.startsWith(prefix + '/'))) {
-    return res.status(404).sendFile(path.join(__dirname, '..', '404.html'));
+    return sendNotFound(res);
   }
   next();
 });
@@ -196,7 +213,7 @@ app.use('/admin', require('./routes/admin/index'));
 
 // 404 Handler for HTML pages
 app.use((req, res) => {
-  res.status(404).sendFile(path.join(__dirname, '..', '404.html'));
+  sendNotFound(res);
 });
 
 // Error Handler Middleware

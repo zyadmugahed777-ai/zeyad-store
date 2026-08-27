@@ -22,6 +22,20 @@ function isRawDatabaseError(err) {
 }
 
 /**
+ * Node filesystem/OS errors put the absolute path straight into .message, e.g.
+ *   ENOENT: no such file or directory, stat 'D:\played\Zeyad For Business\404.html'
+ * Those are not database errors, so they used to fall through to the "this is
+ * an intentional Arabic business message" branch and were returned verbatim --
+ * disclosing the server's real directory layout to any client, in production
+ * too, not just in development. A genuine `new Error('...')` thrown by our own
+ * code never carries syscall/errno/path.
+ */
+function isRawSystemError(err) {
+  if (!err) return false;
+  return Boolean(err.syscall || err.errno !== undefined || err.path);
+}
+
+/**
  * Global error handler middleware
  */
 function errorHandler(err, req, res, next) {
@@ -31,7 +45,8 @@ function errorHandler(err, req, res, next) {
   }
 
   const status = err.status || 500;
-  const safeMessage = isRawDatabaseError(err) ? 'حدث خطأ في الخادم، يرجى المحاولة لاحقاً' : (err.message || 'حدث خطأ في الخادم');
+  const isInternal = isRawDatabaseError(err) || isRawSystemError(err);
+  const safeMessage = isInternal ? 'حدث خطأ في الخادم، يرجى المحاولة لاحقاً' : (err.message || 'حدث خطأ في الخادم');
 
   // API error response
   if (req.path.startsWith('/api/')) {
