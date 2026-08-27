@@ -11,7 +11,14 @@ function normalizeUser(body, isCreate = false) {
     email: (body.email || '').trim(),
     role_id: Number(body.role_id || 2),
     role: (body.role || 'admin').trim(),
-    is_active: body.is_active === 'on' ? 1 : 0
+    // The users form posts an HTML checkbox with no value attribute, so a
+    // ticked box arrives as the literal string 'on' -- that path was and is
+    // correct. But anything else truthy ('1', 1, true) silently fell to 0,
+    // which creates a DISABLED account while the panel reports success, and
+    // the new user is then told "wrong username or password" when they try to
+    // sign in. Accept the ordinary truthy spellings so a programmatic caller
+    // cannot trip that quietly.
+    is_active: ['on', '1', 1, true, 'true'].includes(body.is_active) ? 1 : 0
   };
   if (!payload.username) throw new Error('اسم المستخدم مطلوب');
   if (isCreate && !body.password) throw new Error('كلمة المرور مطلوبة');
