@@ -115,7 +115,10 @@ app.use(helmet({
     }
   }
 }));
-app.use(morgan('dev'));
+// 'dev' is a development format: colourised, no timestamp, no bytes, no
+// referrer/user-agent. Production wants a parseable access log, so use the
+// standard combined format there and keep 'dev' locally.
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
@@ -334,7 +337,7 @@ async function bootstrapDatabase() {
 }
 
 if (require.main === module) {
-  app.listen(PORT, '0.0.0.0', async () => {
+  const server = app.listen(PORT, '0.0.0.0', async () => {
     try {
       await bootstrapDatabase();
     } catch (err) {
@@ -366,6 +369,53 @@ if (require.main === module) {
       console.error('[SEO ERROR] Startup sitemap validation failed:', seoErr.message);
     }
   });
+
+  // -------------------------------------------------------------------------
+  // Graceful shutdown.
+  //
+  // There was none. On any deploy, restart or container stop the process was
+  // killed outright: in-flight requests were cut mid-response, and the
+  // PostgreSQL pool was never drained, so the server left connections behind
+  // for the database to time out on its own. That is survivable on a hobby
+  // box and not on a production storefront taking orders.
+  //
+  // Stop accepting new connections, let the ones in flight finish, then close
+  // the pool. A hard ceiling guarantees the process still exits if something
+  // refuses to settle, rather than hanging a deploy indefinitely.
+  // -------------------------------------------------------------------------
+  const SHUTDOWN_TIMEOUT_MS = 10000;
+  let shuttingDown = false;
+
+  async function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`\n[Shutdown] ${signal} received -- closing gracefully...`);
+
+    const forceExit = setTimeout(() => {
+      console.error('[Shutdown] Timed out waiting for connections; forcing exit.');
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    forceExit.unref();
+
+    server.close(async () => {
+      console.log('[Shutdown] HTTP server closed; no longer accepting connections.');
+      try {
+        if (USING_POSTGRES) {
+          const { closePgPool } = require('./config/pg-database');
+          await closePgPool();
+          console.log('[Shutdown] PostgreSQL pool drained.');
+        }
+      } catch (err) {
+        console.error('[Shutdown] Error draining the PostgreSQL pool:', err.message);
+      }
+      clearTimeout(forceExit);
+      console.log('[Shutdown] Done.');
+      process.exit(0);
+    });
+  }
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 module.exports = app;
