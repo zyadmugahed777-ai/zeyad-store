@@ -360,15 +360,40 @@ async function searchProductsHybrid({
     };
   });
 
+  // A sort preference has to order the *relevant* products, not replace
+  // relevance with itself. "كم سعر أرخص ثلاجة عندكم؟" parses to
+  // sortPreference='cheapest', and sorting all ~400 catalogue rows by price
+  // answered "the cheapest anything we sell" -- kitchen cabinets and tables --
+  // with not one fridge in the result, while the plain query "ثلاجة" returned
+  // all five fridges correctly. Same for 'highest_rated'.
+  //
+  // Restrict to products that actually matched a search term, then apply the
+  // requested ordering inside that set. When nothing matched, fall back to the
+  // whole set (so the customer still gets something) but say so, rather than
+  // presenting unrelated products as if they answered the question.
+  const relevant = scoredProducts.filter((p) => p.score > 0);
+  const hasSearchTerms = searchTerms.length > 0 && searchTerms[0] !== '';
+  const noRelevanceMatch = hasSearchTerms && relevant.length === 0;
+  const pool = relevant.length > 0 ? relevant : scoredProducts;
+
   if (sort === 'cheapest') {
-    scoredProducts.sort((a, b) => a.price - b.price);
+    pool.sort((a, b) => a.price - b.price);
   } else if (sort === 'highest_rated') {
-    scoredProducts.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.reviews_count || 0) - (a.reviews_count || 0));
-  } else if (searchTerms.length > 0 && searchTerms[0] !== '') {
-    scoredProducts.sort((a, b) => b.score - a.score || (b.reviews_count || 0) - (a.reviews_count || 0));
+    pool.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.reviews_count || 0) - (a.reviews_count || 0));
+  } else if (hasSearchTerms) {
+    pool.sort((a, b) => b.score - a.score || (b.reviews_count || 0) - (a.reviews_count || 0));
   }
 
-  return scoredProducts.slice(offset, offset + limit);
+  const page = pool.slice(offset, offset + limit);
+
+  // Reuse the existing honesty flag: it already means "these are not matches
+  // for what was actually asked", which is exactly the case here. Without it a
+  // zero-relevance result set was indistinguishable downstream from a real hit
+  // -- e.g. an English query, which no title in this Arabic catalogue matches.
+  if (noRelevanceMatch) {
+    return page.map((p) => ({ ...p, isCategoryFallback: true }));
+  }
+  return page;
 }
 
 async function getFeaturedRecommendations(limit = 8) {
