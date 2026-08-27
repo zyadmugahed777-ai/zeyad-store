@@ -29,7 +29,37 @@ types.setTypeParser(20, (val) => (val === null ? null : parseInt(val, 10)));
 
 let pool = null;
 
+/**
+ * Connection settings the application must never guess in production.
+ *
+ * Every field below has a built-in default, which is convenient locally and
+ * dangerous in production: a deployment that sets nothing still connects --
+ * to zeyad_shadow on 127.0.0.1:5433 with an empty password -- and looks
+ * perfectly healthy while doing it. Under NODE_ENV=production that silence is
+ * refused: the process fails to start rather than attaching to whatever the
+ * defaults happen to point at.
+ *
+ * Deliberately not enforced outside production, so local development and the
+ * test suites keep working with no configuration.
+ */
+const REQUIRED_IN_PRODUCTION = ['PG_HOST', 'PG_PORT', 'PG_DATABASE', 'PG_USER', 'PG_PASSWORD'];
+
+function assertProductionConfig() {
+  if (process.env.NODE_ENV !== 'production') return;
+
+  const missing = REQUIRED_IN_PRODUCTION.filter((k) => !process.env[k]);
+  if (missing.length) {
+    throw new Error(
+      'Refusing to start: NODE_ENV=production but ' + missing.join(', ') +
+      ' ' + (missing.length === 1 ? 'is' : 'are') + ' not set. PostgreSQL connection ' +
+      'settings must be explicit in production -- falling back to the built-in ' +
+      'defaults would silently connect this deployment to a database nobody chose.'
+    );
+  }
+}
+
 function getPgConfig() {
+  assertProductionConfig();
   return {
     host: process.env.PG_SHADOW_HOST || process.env.PG_HOST || '127.0.0.1',
     port: parseInt(process.env.PG_SHADOW_PORT || process.env.PG_PORT || '5433', 10),
