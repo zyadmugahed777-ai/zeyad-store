@@ -238,7 +238,15 @@ router.post(['/create', '/new'], productUploadHandler, async (req, res, next) =>
       is_new: body.is_new === 'on' || body.is_new === '1' || body.is_new === 1 ? 1 : 0,
       is_best_seller: body.is_best_seller === 'on' || body.is_best_seller === '1' || body.is_best_seller === 1 ? 1 : 0,
       is_active: body.is_active === 'on' || body.is_active === '1' || body.is_active === 1 || body.is_active === undefined ? 1 : 0,
-      stock_status: body.stock_status || 'in_stock'
+      stock_status: body.stock_status || 'in_stock',
+      // stock_quantity was never read off the form, so it never reached the
+      // repository and every product silently landed on the repo's default of
+      // 10, whatever the admin typed. That stopped being cosmetic once
+      // checkout began decrementing stock (decrementStockLocked): the number
+      // being decremented was fiction.
+      stock_quantity: body.stock_quantity !== undefined && String(body.stock_quantity).trim() !== ''
+        ? Math.max(0, parseInt(body.stock_quantity, 10) || 0)
+        : undefined
     }, imagePayload, [], [], colorsPayload);
 
     // Invalidate API search cache immediately
@@ -340,7 +348,7 @@ router.post('/:id/edit', productUploadHandler, async (req, res) => {
     const { 
       title, description, short_description, price, old_price, product_id, sku, barcode, tags, brand, origin, 
       warranty, shipping, delivery_time, installation, weight, video, remove_video,
-      category_id, department_id, is_new, is_best_seller, is_active, stock_status 
+      category_id, department_id, is_new, is_best_seller, is_active, stock_status, stock_quantity
     } = req.body;
 
     const finalProductId = (product_id && String(product_id).trim()) || existing.product_id || ('P-' + productId);
@@ -418,7 +426,13 @@ router.post('/:id/edit', productUploadHandler, async (req, res) => {
       is_new: is_new === 'on' || is_new === '1' || is_new === 1 ? 1 : 0,
       is_best_seller: is_best_seller === 'on' || is_best_seller === '1' || is_best_seller === 1 ? 1 : 0,
       is_active: is_active === 'on' || is_active === '1' || is_active === 1 || is_active === undefined ? 1 : 0,
-      stock_status: stock_status || existing.stock_status || 'in_stock'
+      stock_status: stock_status || existing.stock_status || 'in_stock',
+      // Same omission as the create path: the edit form posted a stock
+      // quantity that was never destructured, so editing a product quietly
+      // left its stock at whatever the create default had set.
+      stock_quantity: stock_quantity !== undefined && String(stock_quantity).trim() !== ''
+        ? Math.max(0, parseInt(stock_quantity, 10) || 0)
+        : undefined
     }, null, null, null, colorsPayload);
 
     // 5. Handle newly uploaded images
