@@ -2,6 +2,7 @@ const { getRepositories } = require('../../repositories');
 const { createProvider } = require('./providers');
 const { getSystemInstructions, getKnowledge, getMemory, getProviderSettings } = require('./settings-store');
 const { runTool, createOperationalTasks } = require('./tools');
+const { ADMIN_TOOL_DEFINITIONS, WRITE_TOOL_NAMES } = require('./admin-tool-definitions');
 const { logAiActivity } = require('./activity');
 
 async function listConversations(userId, search = '') {
@@ -106,55 +107,137 @@ function localArabicAnswer(message, toolResults) {
   return lines.join('\n');
 }
 
+/**
+ * Admin AI turn.
+ *
+ * Was: selectTools() matched the user's message against a dozen hardcoded
+ * regexes, ran whichever read tools matched, and pasted their JSON into the
+ * system prompt. The model never chose a tool, never supplied arguments, and
+ * could not reach 21 of the 32 registered tools -- including every write tool.
+ * It could describe the store but never act on it, which is what made it a
+ * chatbot rather than an administrative employee.
+ *
+ * Now: the model is given all 32 tool definitions and decides what to call,
+ * with real arguments, over up to MAX_TOOL_ROUNDS turns so it can chain (find
+ * a product, then propose a price change on it). Every call still goes through
+ * runTool(), which enforces hasAiPermission() per tool and writes an audit
+ * entry -- authorisation is unchanged and is not something the model can talk
+ * its way past. Write tools still return a confirmation proposal instead of
+ * applying anything.
+ *
+ * The regex path is kept as the no-provider fallback only (localArabicAnswer),
+ * so the panel still answers usefully when no AI provider is configured.
+ */
+const MAX_TOOL_ROUNDS = 3;
+
 async function generateChatResponse({ conversationId, message, userId }) {
   let conversation = conversationId ? await getConversation(conversationId) : null;
   if (!conversation) conversation = await createConversation(userId, String(message || '').slice(0, 50) || 'محادثة جديدة');
 
   await addMessage(conversation.id, 'user', message);
-  const selectedTools = selectTools(message);
-  const toolResults = [];
-  for (const [toolName, args] of selectedTools) {
-    const res = await runTool(toolName, args, { conversationId: conversation.id, userId });
-    toolResults.push({ tool: toolName, result: res });
-  }
 
   const providerSettings = await getProviderSettings(true);
   const sysInst = await getSystemInstructions();
   const knw = await getKnowledge();
   const mem = await getMemory();
+
+  const toolContext = { conversationId: conversation.id, userId };
+  const executedTools = [];
+  const pendingConfirmations = [];
+  let content = '';
+  let providerUsed = false;
+
+  const hasProviderKey = Boolean(
+    providerSettings.apiToken || process.env.AWS_ACCESS_KEY_ID || process.env.AWS_PROFILE || process.env.AWS_REGION
+  );
+
   const system = [
     sysInst.body,
+    '',
     'Store knowledge:',
     JSON.stringify(knw, null, 2),
+    '',
     'Administrator memory and business rules:',
     JSON.stringify(mem, null, 2),
-    'Approved tool outputs for this turn:',
-    buildContextBlock(toolResults)
-  ].join('\n\n');
+    '',
+    'قواعد استخدام الأدوات:',
+    '- استخدم الأدوات للحصول على بيانات المتجر الحقيقية. لا تخمّن أرقاماً أبداً.',
+    '- إذا احتجت معرّف منتج قبل تعديله، ابحث عنه أولاً بـ search_products.',
+    '- أدوات التعديل لا تنفّذ التغيير مباشرة: تنشئ طلب تأكيد ينتظر موافقة المدير.',
+    '  اذكر ذلك بوضوح ولا تقل إن التغيير تم فعلاً.',
+    '- إذا رفضت أداة العمل لعدم وجود صلاحية، أبلغ المدير بذلك بصراحة.',
+    '- كن مختصراً وعملياً، واعرض الأرقام في جداول عند المناسبة.'
+  ].join('\n');
 
-  let content;
-  let providerUsed = false;
-  try {
-    if (providerSettings.provider !== 'bedrock' || process.env.AWS_REGION || process.env.AWS_ACCESS_KEY_ID || process.env.AWS_PROFILE) {
-      content = await createProvider(providerSettings).complete({
-        system,
-        messages: [{ role: 'user', content: message }]
-      });
-      providerUsed = Boolean(content);
+  if (hasProviderKey) {
+    try {
+      const provider = createProvider(providerSettings);
+      const messages = [{ role: 'user', content: message }];
+
+      for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+        const response = await provider.complete({
+          system,
+          messages,
+          tools: ADMIN_TOOL_DEFINITIONS
+        });
+        providerUsed = true;
+
+        const toolCalls = response.toolCalls || [];
+        content = response.text || content;
+
+        if (!toolCalls.length) break;
+
+        const roundResults = [];
+        for (const call of toolCalls) {
+          let result;
+          try {
+            result = await runTool(call.name, call.arguments || {}, toolContext);
+            if (WRITE_TOOL_NAMES.has(call.name) && result && result.confirmationId) {
+              pendingConfirmations.push({ tool: call.name, confirmationId: result.confirmationId });
+            }
+          } catch (err) {
+            // Isolate a failing tool the way Najm's loop does: one bad call
+            // (missing product, denied permission) must not discard the
+            // results already gathered in this same turn.
+            result = { success: false, error: err.message };
+          }
+          executedTools.push(call.name);
+          roundResults.push({ tool: call.name, result });
+        }
+
+        messages.push({
+          role: 'assistant',
+          content: response.text || '[استدعاء أدوات]'
+        });
+        messages.push({
+          role: 'user',
+          content: 'نتائج الأدوات (بيانات حقيقية من قاعدة البيانات):\n' + buildContextBlock(roundResults)
+        });
+      }
+    } catch (error) {
+      const fallbackResults = await runFallbackTools(message, toolContext, executedTools);
+      // Do not echo the provider's raw error into the chat. Upstream messages
+      // routinely quote the credential back ("Incorrect API key provided:
+      // sk-test-******2345"), and this string is rendered straight into the
+      // admin panel and persisted in ai_messages. Log the detail server-side;
+      // tell the administrator only what they can act on.
+      console.error('[Admin AI] provider call failed:', error.message);
+      content = `${localArabicAnswer(message, fallbackResults)}\n\nتنبيه: تعذر الاتصال بمزود الذكاء الاصطناعي. تم عرض البيانات من قاعدة البيانات مباشرة. راجع إعدادات المزود في لوحة الإدارة.`;
     }
-  } catch (error) {
-    content = `${localArabicAnswer(message, toolResults)}\n\nتنبيه: تعذر الاتصال بمزود الذكاء الاصطناعي: ${error.message}`;
   }
 
-  if (!content) content = localArabicAnswer(message, toolResults);
+  if (!content) {
+    const fallbackResults = await runFallbackTools(message, toolContext, executedTools);
+    content = localArabicAnswer(message, fallbackResults);
+  }
 
-  const metadata = { tools: toolResults.map((item) => item.tool), providerUsed };
+  const metadata = { tools: executedTools, providerUsed, pendingConfirmations };
   await addMessage(conversation.id, 'assistant', content, metadata);
   try {
     await logAiActivity({
       userId,
       action: 'Generated assistant response',
-      toolName: toolResults.map((item) => item.tool).join(','),
+      toolName: executedTools.join(','),
       affectedType: 'conversation',
       affectedId: conversation.id,
       result: 'success'
@@ -166,6 +249,22 @@ async function generateChatResponse({ conversationId, message, userId }) {
   }
 
   return { conversationId: conversation.id, content, metadata };
+}
+
+/**
+ * No-provider fallback: the original regex tool selection, used only to build
+ * a useful local answer when the AI provider is unreachable or unconfigured.
+ */
+async function runFallbackTools(message, toolContext, executedTools) {
+  const results = [];
+  for (const [toolName, args] of selectTools(message)) {
+    try {
+      const res = await runTool(toolName, args, toolContext);
+      results.push({ tool: toolName, result: res });
+      executedTools.push(toolName);
+    } catch (_) { /* a denied or failing read tool must not break the fallback */ }
+  }
+  return results;
 }
 
 async function getDailyBriefing() {
