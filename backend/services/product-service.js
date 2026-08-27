@@ -226,7 +226,13 @@ class ProductService {
     const product = await this.repo.checkStock(productId);
     if (!product) return { available: false, reason: 'المنتج غير موجود' };
     if (!product.is_active) return { available: false, reason: 'المنتج غير نشط حالياً' };
-    if (product.stock_status === 'out-of-stock') return { available: false, reason: 'المنتج نفد من المخزون' };
+    // stock_status is stored in both 'out-of-stock' and 'out_of_stock' spellings
+    // across the codebase. Comparing only the hyphen form fails open here -- an
+    // underscore-spelled out-of-stock product would be reported as available and
+    // sellable, which is the one direction of this bug that costs money.
+    if (String(product.stock_status || '').trim().toLowerCase().replace(/_/g, '-') === 'out-of-stock') {
+      return { available: false, reason: 'المنتج نفد من المخزون' };
+    }
     if (product.stock_quantity < requestedQty) return { available: false, reason: `الكمية المتوفرة (${product.stock_quantity}) أقل من المطلوب (${requestedQty})` };
     return { available: true, product };
   }

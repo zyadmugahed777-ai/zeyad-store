@@ -238,7 +238,7 @@ router.post(['/create', '/new'], productUploadHandler, async (req, res, next) =>
       is_new: body.is_new === 'on' || body.is_new === '1' || body.is_new === 1 ? 1 : 0,
       is_best_seller: body.is_best_seller === 'on' || body.is_best_seller === '1' || body.is_best_seller === 1 ? 1 : 0,
       is_active: body.is_active === 'on' || body.is_active === '1' || body.is_active === 1 || body.is_active === undefined ? 1 : 0,
-      stock_status: body.stock_status || 'in_stock',
+      stock_status: body.stock_status || 'in-stock',
       // stock_quantity was never read off the form, so it never reached the
       // repository and every product silently landed on the repo's default of
       // 10, whatever the admin typed. That stopped being cosmetic once
@@ -426,7 +426,7 @@ router.post('/:id/edit', productUploadHandler, async (req, res) => {
       is_new: is_new === 'on' || is_new === '1' || is_new === 1 ? 1 : 0,
       is_best_seller: is_best_seller === 'on' || is_best_seller === '1' || is_best_seller === 1 ? 1 : 0,
       is_active: is_active === 'on' || is_active === '1' || is_active === 1 || is_active === undefined ? 1 : 0,
-      stock_status: stock_status || existing.stock_status || 'in_stock',
+      stock_status: stock_status || existing.stock_status || 'in-stock',
       // Same omission as the create path: the edit form posted a stock
       // quantity that was never destructured, so editing a product quietly
       // left its stock at whatever the create default had set.
@@ -622,7 +622,7 @@ router.post('/:id/duplicate', async (req, res) => {
       is_new: original.is_new,
       is_best_seller: original.is_best_seller,
       is_active: 0,
-      stock_status: original.stock_status || 'in_stock',
+      stock_status: original.stock_status || 'in-stock',
       stock_quantity: original.stock_quantity,
       delivery_policy_type: original.delivery_policy_type,
       delivery_fixed_fee_sar: original.delivery_fixed_fee_sar,

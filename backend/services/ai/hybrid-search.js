@@ -101,6 +101,32 @@ const CATEGORY_SLUG_MAP = {
   اطفال: 'kids-rooms'
 };
 
+/**
+ * stock_status is stored in two spellings: 'in-stock' (406 rows) and
+ * 'in_stock' (30 rows). Every availability and display check compared against
+ * the hyphen form only, so those 30 products matched neither "in stock" nor
+ * "out of stock" and were shown to customers as "طلب مسبق" (pre-order) while
+ * being perfectly available -- and were down-ranked in search, since
+ * isAvailable fell to 0.4 for them.
+ *
+ * The divergence came from the admin create/edit routes defaulting to the
+ * underscore form while everything that reads it expects the hyphen form; that
+ * default is now fixed. Comparing on a normalized value here means the existing
+ * rows display correctly straight away, with no data migration.
+ */
+function normalizeStockStatus(value) {
+  return String(value || '').trim().toLowerCase().replace(/_/g, '-');
+}
+
+function isInStock(value) {
+  const v = normalizeStockStatus(value);
+  return v === 'in-stock' || value === 'متوفر';
+}
+
+function isOutOfStock(value) {
+  return normalizeStockStatus(value) === 'out-of-stock';
+}
+
 function normalizeArabicText(text) {
   if (!text) return '';
   return String(text)
@@ -305,7 +331,7 @@ async function searchProductsHybrid({
       }
     });
 
-    const isAvailable = (p.stock_status === 'in-stock' || p.stock_status === 'متوفر' || (p.stock_quantity && p.stock_quantity > 0)) ? 1.0 : 0.4;
+    const isAvailable = (isInStock(p.stock_status) || (p.stock_quantity && p.stock_quantity > 0)) ? 1.0 : 0.4;
     const ratingScore = Math.min((p.rating || 4.5) / 5, 1);
     const bestSellerBonus = p.is_best_seller ? 1.4 : 1.0;
     const discountBonus = (p.old_price && p.old_price > p.price) ? 1.2 : 1.0;
@@ -342,7 +368,7 @@ async function searchProductsHybrid({
       oldPriceFormatted: p.old_price ? `${Number(p.old_price).toLocaleString('ar-YE')} ر.ي` : null,
       discountPercent: (p.old_price && p.old_price > p.price) ? Math.round(((p.old_price - p.price) / p.old_price) * 100) : null,
       stock_status: p.stock_status || 'in-stock',
-      stockStatusAr: (p.stock_status === 'in-stock' || p.stock_status === 'متوفر') ? 'متوفر' : (p.stock_status === 'out-of-stock' ? 'نفد' : 'طلب مسبق'),
+      stockStatusAr: isInStock(p.stock_status) ? 'متوفر' : (isOutOfStock(p.stock_status) ? 'نفد' : 'طلب مسبق'),
       // Do NOT fabricate rating/reviews_count/warranty/delivery_time when the
       // database value is null -- this data becomes grounding context Najm
       // presents to customers as fact (e.g. a genuinely unspecified warranty
@@ -411,7 +437,7 @@ async function getFeaturedRecommendations(limit = 8) {
     oldPriceFormatted: p.old_price ? `${Number(p.old_price).toLocaleString('ar-YE')} ر.ي` : null,
     discountPercent: p.old_price && p.old_price > p.price ? Math.round(((p.old_price - p.price) / p.old_price) * 100) : null,
     stock_status: p.stock_status || 'in-stock',
-    stockStatusAr: (p.stock_status === 'in-stock' || p.stock_status === 'متوفر') ? 'متوفر' : 'طلب مسبق',
+    stockStatusAr: isInStock(p.stock_status) ? 'متوفر' : 'طلب مسبق',
     rating: p.rating,
     reviews_count: p.reviews_count,
     main_image: p.main_image || 'assets/placeholder.svg',
@@ -436,7 +462,7 @@ async function getComplementaryRecommendations(productId, categorySlug, limit = 
     oldPriceFormatted: p.old_price ? `${Number(p.old_price).toLocaleString('ar-YE')} ر.ي` : null,
     discountPercent: p.old_price && p.old_price > p.price ? Math.round(((p.old_price - p.price) / p.old_price) * 100) : null,
     stock_status: p.stock_status || 'in-stock',
-    stockStatusAr: (p.stock_status === 'in-stock' || p.stock_status === 'متوفر') ? 'متوفر' : 'طلب مسبق',
+    stockStatusAr: isInStock(p.stock_status) ? 'متوفر' : 'طلب مسبق',
     rating: p.rating,
     reviews_count: p.reviews_count,
     main_image: p.main_image || 'assets/placeholder.svg',
