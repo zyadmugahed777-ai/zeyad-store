@@ -1,6 +1,6 @@
 /**
  * Zeyad For Business - Central Configuration (Simulated Database/Backend Payload)
- * Auto-generated from SQLite database settings on 2026-08-24T22:09:43.144Z
+ * Auto-generated from SQLite database settings on 2026-08-27T01:03:41.595Z
  */
 
 window.ZFB_CONFIG = {
