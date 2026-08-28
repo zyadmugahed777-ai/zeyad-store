@@ -314,8 +314,34 @@
       stockNote.innerHTML = '<strong>متوفر في المخزون</strong> · جاهز للشحن الفوري';
     }
 
+  /**
+   * What to tell the customer about shipping.
+   *
+   * 394 of 403 products carry "مجاني للمدن الرئيسية" in their shipping column.
+   * It is a seeded string, not a policy: the delivery_policies table charges
+   * between 7 and 214 SAR depending on category and zone, and the only free
+   * option in it is collecting the order from the showroom in person. Until
+   * this session there was no field in the admin to change it either, so the
+   * shop was promising free delivery that its own pricing contradicts.
+   *
+   * A value an operator actually typed is shown as typed -- that is their
+   * decision to make. The known seeded strings are treated as unset, and the
+   * page falls back to the neutral line the static HTML already carried rather
+   * than asserting a price the product does not know.
+   */
+  const SEEDED_SHIPPING = [
+    "مجاني للمدن الرئيسية",
+    "شحن فوري سريع ومجاني"
+  ];
+
+  function shippingLine(product) {
+    const own = String(product.shipping || "").trim();
+    if (own && !SEEDED_SHIPPING.includes(own)) return own;
+    return "توصيل حسب المنطقة والفئة";
+  }
+
     const shipTrust = qs("trust-shipping");
-    if (shipTrust) shipTrust.innerHTML = `${product.shipping || "توصيل بأسعار رمزية"}<br><small>${product.deliveryTime || "24 إلى 48 ساعة"}</small>`;
+    if (shipTrust) shipTrust.innerHTML = `${shippingLine(product)}<br><small>${product.deliveryTime || "24 إلى 48 ساعة"}</small>`;
 
     const warTrust = qs("trust-warranty");
     if (warTrust) warTrust.innerHTML = `${product.warranty || "ضمان موثق"}<br><small>استبدال وصيانة</small>`;

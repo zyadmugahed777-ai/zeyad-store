@@ -300,6 +300,30 @@
               </div>
             </div>
 
+            <!-- The shipping line shown on the product page had no field here at
+                 all, so 394 products were publicly promising "مجاني للمدن الرئيسية"
+                 with no way for anyone to change it -- while the delivery
+                 policies table charges between 7 and 214 SAR depending on
+                 category and zone. This is the control that was missing. -->
+            <div class="row mt-3" style="display: flex; flex-wrap: wrap; margin: 0 -8px;">
+              <div style="flex: 0 0 66.66%; padding: 0 8px; box-sizing: border-box;">
+                <label class="form-label">نص الشحن المعروض للزبون</label>
+                <input type="text" name="shipping" class="form-control"
+                       value="<%= product ? (product.shipping || '') : '' %>"
+                       placeholder="اتركه فارغاً ليأخذ سياسة التوصيل المسجّلة تلقائياً">
+                <small class="text-muted" style="font-size:11px; display:block; margin-top:4px; line-height:1.7;">
+                  يظهر في صفحة المنتج تحت أيقونة الشحن. إذا تركته فارغاً يُعرض ما تقوله
+                  سياسة التوصيل الحقيقية لفئة هذا المنتج بدل نص ثابت.
+                </small>
+              </div>
+              <div style="flex: 0 0 33.33%; padding: 0 8px; box-sizing: border-box;">
+                <label class="form-label">مدة التوصيل</label>
+                <input type="text" name="delivery_time" class="form-control"
+                       value="<%= product ? (product.delivery_time || '') : '' %>"
+                       placeholder="مثال: 24 إلى 48 ساعة">
+              </div>
+            </div>
+
             <div class="row mt-3" style="display: flex; flex-wrap: wrap; margin: 0 -8px;">
               <div style="flex: 0 0 33.33%; padding: 0 8px; box-sizing: border-box;">
                 <label class="form-label">الضمان (Warranty)</label>

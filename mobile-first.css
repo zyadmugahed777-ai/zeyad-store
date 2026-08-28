@@ -724,6 +724,112 @@
 
 
 /* --------------------------------------------------------------------------
+   4e. The coupon row in the cart
+   --------------------------------------------------------------------------
+   A text field and an "تطبيق" button in a nowrap flex row, with the field
+   holding a long Arabic placeholder and both now carrying a 44px minimum. At
+   phone widths the field is squeezed to almost nothing while the placeholder
+   runs into the button.
+
+   The two of them get a line each. Entering a coupon is a deliberate act, not
+   a glance, and a full-width field is easier to type into anyway.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 768px) {
+  #coupon-input-group {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  #cart-coupon-code {
+    flex: 1 1 100% !important;
+    min-width: 0;
+    /* The placeholder is long; let it end with an ellipsis rather than
+       colliding with whatever sits beside it. */
+    text-overflow: ellipsis;
+  }
+
+  #btn-apply-cart-coupon {
+    flex: 1 1 100% !important;
+    min-height: 44px;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+   4d. The delivery page, which was unreadable
+   --------------------------------------------------------------------------
+   Eight overlapping text pairs on one page, prices sitting on top of headings
+   and headings on top of each other. The cause is a single rule:
+
+     styles.css          .delivery-card { display: flex }        a stack
+     responsive-pro.css  .delivery-card { display: grid;
+                                          grid-template-columns: 22px 36px 1fr }
+
+   A three-column template applied to a card holding six children, so they laid
+   out three-across in two rows: the badge got 22px, the heading 36px, the
+   paragraph the rest, and then the three pricing rows repeated the same
+   squeeze underneath. Those column widths belong to some other component; on
+   this card they are nonsense.
+
+   One column restores the stack the card was written as, without touching the
+   rule other pages may depend on.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 768px) {
+  /* Restoring the author's own intent rather than arguing with the grid.
+     The page's inline <style> declares
+
+       .delivery-card { display: flex; flex-direction: column }
+
+     and responsive-pro.css overrides it with display:grid !important plus that
+     three-column template. Forcing grid-template-columns:1fr back did not fix
+     it -- the three tracks survive even when the property is set !important
+     directly on the element, so they come from something other than that
+     property. Taking the card out of grid layout entirely sidesteps the
+     question: a column flex stack is what the markup was written for, and it
+     is what the desktop rule already says. */
+  .delivery-card {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+  }
+
+  /* Each price row is a label on one side and its price on the other. At this
+     width they get their own lines rather than being squeezed side by side. */
+  .delivery-card .pricing-item {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100% !important;
+    padding-block: 12px !important;
+    border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+  }
+
+  .delivery-card .pricing-item:last-of-type {
+    border-bottom: 0;
+  }
+
+  .delivery-card .pricing-item > div:first-child {
+    flex: 1 1 60%;
+    min-width: 0;
+  }
+
+  .delivery-card .price-tag {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .delivery-card .sub-note {
+    display: block;
+    margin-top: 2px;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
    4c. The one real text overlap on the site
    --------------------------------------------------------------------------
    Found by comparing the bounding box of every text-bearing element against
