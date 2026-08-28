@@ -183,6 +183,89 @@ function buildOrderMessage({ order, items = [], settings = {}, formatDate, payme
  * Returns '' when there is nothing dialable, so the caller can hide the button
  * instead of producing a broken wa.me link.
  */
+/**
+ * What each kind of customer request is actually called.
+ *
+ * The admin's request screen greeted every one of them with "بخصوص طلبك رقم"
+ * -- "regarding your order" -- no matter what it was. A customer who asked for
+ * a quote on a bedroom set was answered as though they had placed an order,
+ * which is both wrong and confusing for them. These are the five types the
+ * database actually holds: ai_najm (38), contact (10), quote (9),
+ * appointment (3), consultation (3).
+ */
+const REQUEST_TYPE_WORDING = {
+  quote: {
+    noun: 'طلب عرض السعر',
+    opening: 'نتواصل معك بخصوص طلب عرض السعر رقم',
+    closing: 'وسنوافيك بعرض السعر في أقرب وقت.'
+  },
+  ai_najm: {
+    noun: 'طلبك عبر مساعد نجم',
+    opening: 'نتواصل معك بخصوص طلبك رقم',
+    closing: 'وسنساعدك في استكمال طلبك.'
+  },
+  consultation: {
+    noun: 'طلب الاستشارة',
+    opening: 'نتواصل معك بخصوص طلب الاستشارة رقم',
+    closing: 'وسيتواصل معك أحد مختصينا.'
+  },
+  appointment: {
+    noun: 'طلب الموعد',
+    opening: 'نتواصل معك بخصوص طلب الموعد رقم',
+    closing: 'لتأكيد الموعد المناسب لك.'
+  },
+  contact: {
+    noun: 'رسالتك',
+    opening: 'نتواصل معك بخصوص رسالتك رقم',
+    closing: 'وسنجيب على استفسارك.'
+  }
+};
+
+const DEFAULT_REQUEST_WORDING = {
+  noun: 'طلبك',
+  opening: 'نتواصل معك بخصوص طلبك رقم',
+  closing: 'وسنعود إليك قريباً.'
+};
+
+/**
+ * A formal message for a customer request, worded for what the request is.
+ *
+ * Kept deliberately short: this opens a conversation, it does not replace it.
+ * The subject line is included when there is one, so the customer can see at a
+ * glance which of their enquiries is being answered.
+ */
+function buildRequestMessage({ request, settings = {} }) {
+  if (!request) return '';
+
+  const storeName =
+    settings.store_name_ar || settings.site_name || settings.store_name_en || 'زياد للتجارة';
+
+  const wording = REQUEST_TYPE_WORDING[String(request.request_type || '').toLowerCase()]
+    || DEFAULT_REQUEST_WORDING;
+
+  const name = String(request.customer_name || '').trim();
+  const greeting = name ? `مرحباً ${name}،` : 'مرحباً،';
+
+  const lines = [
+    greeting,
+    `${wording.opening} ${request.request_id} لدى ${storeName}.`
+  ];
+
+  const subject = String(request.subject || '').trim();
+  if (subject) lines.push(`الموضوع: ${subject}`);
+
+  lines.push(wording.closing);
+
+  return lines.join(String.fromCharCode(10));
+}
+
+/** Full wa.me link for a customer request, or '' when it has no usable phone. */
+function buildRequestLink(params) {
+  const number = toWhatsAppNumber(params.request && params.request.phone);
+  if (!number) return '';
+  return `https://wa.me/${number}?text=${encodeURIComponent(buildRequestMessage(params))}`;
+}
+
 function toWhatsAppNumber(phone, defaultCountryCode = '967') {
   const digits = String(phone || '').replace(/[^0-9]/g, '');
   if (!digits) return '';
@@ -203,6 +286,9 @@ function buildOrderLink(params) {
 
 module.exports = {
   buildOrderMessage,
+  buildRequestMessage,
+  buildRequestLink,
+  REQUEST_TYPE_WORDING,
   buildOrderLink,
   toWhatsAppNumber,
   DEFAULT_TEMPLATE,

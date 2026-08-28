@@ -22,8 +22,7 @@
           <span class="material-symbols-rounded" style="font-size: 18px;">print</span>
           طباعة الطلب
         </a>
-        <% const whatsappNum = request.phone.replace(/[^0-9]/g, ''); %>
-        <a href="https://wa.me/<%= whatsappNum.startsWith('967') ? whatsappNum : '967' + whatsappNum %>?text=<%= encodeURIComponent(`مرحباً ${request.customer_name}، نتواصل معك بخصوص طلبك رقم ${request.request_id} من متجر زياد للتجارة.`) %>" target="_blank" class="btn btn-success" style="background: #16a34a; color: #fff; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; padding: 8px 16px; border-radius: 8px; font-weight: 600;">
+        <a href="<%= typeof whatsappLink !== 'undefined' && whatsappLink ? whatsappLink : '#' %>" target="_blank" class="btn btn-success" style="background: #16a34a; color: #fff; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; padding: 8px 16px; border-radius: 8px; font-weight: 600;">
           <span class="material-symbols-rounded" style="font-size: 18px;">chat</span>
           تواصل واتساب
         </a>

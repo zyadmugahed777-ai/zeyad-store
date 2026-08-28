@@ -5,6 +5,7 @@
  */
 
 const router = require('express').Router();
+const { buildRequestLink } = require('../../services/whatsapp-message-service');
 const { getRepositories } = require('../../repositories');
 const { customerRequestService, REQUEST_TYPE_MAP, REQUEST_STATUS_MAP, REQUEST_PRIORITY_MAP } = require('../../services/customer-request-service');
 const { parsePagination } = require('../../utils/helpers');
@@ -73,6 +74,9 @@ router.get('/:id', async (req, res, next) => {
     const previousRequests = await requestRepo.findPreviousByPhone(request.phone, request.id, 5);
 
     res.render('admin/requests/detail', {
+      // Worded for what the request actually is: a quote request is not an
+      // order, and the customer should not be greeted as though it were.
+      whatsappLink: buildRequestLink({ request, settings: res.locals.settings || {} }),
       title: `طلب رقم ${request.request_id}`,
       active: 'requests',
       request,
