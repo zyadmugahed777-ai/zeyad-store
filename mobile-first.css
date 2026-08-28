@@ -444,7 +444,33 @@
 
 
 /* --------------------------------------------------------------------------
-   5. Focus visibility
+   5. Contrast on gold surfaces
+   --------------------------------------------------------------------------
+   Measured, not assumed. White on the brand gold #c79a52 comes to 2.57:1 --
+   WCAG asks 4.5:1 for text this size, so "أضف" on a product card and the
+   discount badge beside it were both below the floor.
+
+   The gold is not touched. The brand already defines what goes on top of a
+   primary surface:
+
+     --btn-primary-text: #080e0b
+     --button-secondary-text: #1c1813
+
+   so the white was inconsistent with the project's own token, not a brand
+   decision. Using the token gives 7.58:1 on the light gold and 8.88:1 on the
+   dark-theme gold, with the surface colour completely unchanged.
+
+   Applied at every width: contrast is not a phone problem.
+   -------------------------------------------------------------------------- */
+
+.product-mini-card-add,
+.product-mini-card-badge {
+  color: var(--btn-primary-text, #080e0b);
+}
+
+
+/* --------------------------------------------------------------------------
+   6. Focus visibility
    --------------------------------------------------------------------------
    The only rules in this file that apply at every width. Keyboard focus was
    invisible sitewide, which makes the shop unusable without a mouse and fails
@@ -465,7 +491,7 @@
 
 
 /* --------------------------------------------------------------------------
-   6. Motion restraint
+   7. Motion restraint
    --------------------------------------------------------------------------
    Honour the visitor's own setting. Nothing is removed -- transitions collapse
    to something immediate rather than disappearing, so state changes still read.
