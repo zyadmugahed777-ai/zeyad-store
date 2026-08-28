@@ -77,6 +77,13 @@ function money(n) {
  * the category filter strips can match on the same value the admin stores.
  * data-category-code keeps the legacy code alongside it for any older script
  * still keying off that.
+ *
+ * The photo carries no inline sizing. It used to ship
+ * style="...object-fit:cover..." on every card, and an inline declaration beats
+ * any stylesheet rule without !important -- so the shop was cropping 47% off
+ * every product image and no CSS could correct it. Sizing now lives in
+ * mobile-first.css where it can be reasoned about and overridden, and the
+ * anchor's aria-label says the product's name rather than "product-photo-link".
  */
 function renderCard(p) {
   const id = esc(p.id || p.product_id);
@@ -92,8 +99,8 @@ function renderCard(p) {
 
   return `
           <article class="product-card" data-product-id="${id}" data-category="${esc(p.categorySlug || '')}" data-category-code="${esc(p.categoryCode || '')}" data-department="${esc(p.departmentSlug || '')}" data-stock="${inStock ? 'in-stock' : 'out-of-stock'}" data-price="${esc(p.price)}" data-brand="${esc(p.brand || '')}" data-subcategory="catalog" data-sku="${esc(p.sku || '')}">
-  <a href="product.html?id=${id}" class="product-photo-link" style="display:block; width:100%; aspect-ratio:4/5; flex-shrink:0; overflow:hidden;" aria-label="product-photo-link">
-    <img src="${img}" alt="${title}" style="width:100%; height:100%; object-fit:cover; display:block;" loading="lazy" onerror="this.onerror=null;this.src='/assets/placeholder.svg';">
+  <a href="product.html?id=${id}" class="product-photo-link" aria-label="${title}">
+    <img src="${img}" alt="${title}" loading="lazy" onerror="this.onerror=null;this.src='/assets/placeholder.svg';">
   </a>
   <div class="product-body">
     <h3>${title}</h3>

@@ -403,34 +403,172 @@
 
 
 /* --------------------------------------------------------------------------
-   4. Image proportion
+   4. Product imagery — the shop's most important surface
    --------------------------------------------------------------------------
-   Product photography arrives at whatever ratio it was shot at. Without a
-   declared box the grid jumps as each image loads, and a tall photo pushes its
-   neighbours out of alignment. Fixing the box also removes the layout shift.
+   Measured before writing any of this: every one of the 49 product images on a
+   catalogue page rendered with object-fit: cover, and each was losing 47% of
+   itself to the crop -- a 1716x917 photograph squeezed into a 334x334 box.
+   Nearly half of every product was invisible. On the product page the gallery
+   was 316x316, 39% of a phone screen, cropping the same way.
+
+   The rule now: the CONTAINER has a fixed ratio so the grid stays even and
+   nothing jumps as images load, and the IMAGE is contained inside it so the
+   whole product is visible whatever shape it was shot in. Portrait, landscape
+   and square all sit correctly in the same box.
+
+   The empty space that containment leaves is filled with the brand's own soft
+   surface rather than a hard white rectangle, so a landscape photo in a square
+   card reads as a deliberate mount rather than a mistake.
    -------------------------------------------------------------------------- */
 
+/* --- Product cards: a square, everywhere they appear --------------------- */
 .product-card .product-photo-link,
-.product-card > a:first-child {
-  aspect-ratio: 4 / 5;
-  display: block;
+.product-card > a:first-child,
+.product-mini-card-media,
+.product-mini-card > a:first-child {
+  display: block !important;
+  position: relative;
+  width: 100% !important;
+  /* Square: the same box for every product, so the grid is even and a
+     portrait sofa sits beside a square kettle without either being cut. */
+  aspect-ratio: 1 / 1 !important;
+  height: auto !important;
   overflow: hidden;
+  background: var(--accent-gold-soft, #fbf5ea);
+  flex-shrink: 0;
 }
 
+/* !important is doing two jobs here, both verified by inspection rather than
+   assumed. production-polish.css and responsive-pro.css between them carry
+   five `.product-card img { object-fit: cover !important }` rules, and the
+   cards baked into the static pages additionally ship
+   style="...object-fit:cover..." inline. An inline declaration outranks any
+   normal stylesheet rule, so !important is the only thing that reaches both. */
 .product-card .product-photo-link img,
-.product-card > a:first-child > img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.product-card > a:first-child > img,
+.product-card img,
+.product-mini-card-media img,
+.product-mini-card > a:first-child > img,
+.product-mini-card img {
+  width: 100% !important;
+  height: 100% !important;
+  /* contain, not cover: the product is never cut. */
+  object-fit: contain !important;
+  object-position: center !important;
   display: block;
+  /* A little air so the product does not touch the card's edge. */
+  padding: 8px;
+  box-sizing: border-box;
+  transition: transform 0.25s ease;
 }
 
-/* Banners crop rather than letterbox, and stay tall enough on a phone to hold
-   their own heading. */
+/* A restrained lift on hover -- pointer devices only, so a phone tap does not
+   leave a card stuck in a hover state. */
+@media (hover: hover) and (pointer: fine) {
+  .product-card:hover .product-photo-link img,
+  .product-card:hover > a:first-child > img {
+    transform: scale(1.03);
+  }
+}
+
+/* --- Product detail: the image leads ------------------------------------- */
+#product-gallery-stage,
+.product-gallery-stage {
+  width: 100% !important;
+  /* 4:5 gives the product real presence without the page becoming a single
+     photograph. Measured before: the stage was a 316px square taking 39% of a
+     phone screen while cropping 47% off the photograph inside it. */
+  aspect-ratio: 4 / 5 !important;
+  height: auto !important;
+  max-height: none !important;
+  background: var(--accent-gold-soft, #fbf5ea);
+  overflow: hidden;
+  position: relative;
+  border-radius: 14px;
+}
+
+#product-gallery-stage img,
+.product-gallery-stage img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  display: block;
+  padding: 10px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  /* On a phone the gallery was taking 39% of the screen. At 4:5 across the
+     full width it takes about 115% of the viewport width in height, which puts
+     the product first and the details below it -- which is the order a
+     customer actually shops in. */
+  #product-gallery-stage,
+  .product-gallery-stage {
+    aspect-ratio: 4 / 5 !important;
+    border-radius: 0;
+    margin-inline: -14px;
+    width: calc(100% + 28px) !important;
+  }
+
+  /* Thumbnails stay reachable: a row that scrolls rather than wrapping into
+     the page, each one big enough to hit. */
+  .product-thumbs,
+  .product-thumb-strip,
+  .gallery-thumbs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding-block: 10px;
+    scrollbar-width: none;
+  }
+
+  .product-thumbs::-webkit-scrollbar,
+  .product-thumb-strip::-webkit-scrollbar,
+  .gallery-thumbs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .product-thumb,
+  .gallery-thumb,
+  .product-thumbs img,
+  .product-thumb-strip img {
+    flex: 0 0 auto;
+    width: 60px;
+    height: 60px;
+    object-fit: contain;
+    background: var(--accent-gold-soft, #fbf5ea);
+    border-radius: 8px;
+    scroll-snap-align: start;
+    padding: 4px;
+    box-sizing: border-box;
+  }
+}
+
+/* --- Everywhere else a product is shown ---------------------------------- */
+.cart-item-image img,
+.cart-item img,
+.wishlist-item img,
+.compare-item img,
+.order-item img,
+.search-result img,
+.mini-cart-item img {
+  object-fit: contain !important;
+  background: var(--accent-gold-soft, #fbf5ea);
+}
+
+/* --- Banners and category tiles -----------------------------------------
+   These are photographs chosen to fill a space, not products -- cropping a
+   scene is what it is for, so cover is correct here and only here. */
 @media (max-width: 768px) {
   .banner img,
   .hero img,
-  .zfb-hero-media img {
+  .zfb-hero-media img,
+  .category-card img,
+  .appliances-category-card img,
+  .collection-card img {
     object-fit: cover;
     width: 100%;
   }
