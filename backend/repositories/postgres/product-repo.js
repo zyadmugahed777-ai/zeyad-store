@@ -727,7 +727,25 @@ class PostgresProductRepo extends PostgresBaseRepository {
    * @returns {Array<object>}
    */
   async findAllActiveForSync() {
-    const products = (await this.db.prepare('SELECT * FROM products WHERE is_active = 1 AND (is_archived = 0 OR is_archived IS NULL) ORDER BY sort_order ASC, id DESC').all()) || [];
+    // COALESCE(p.department_id, c.department_id): the product's own department
+    // wins when set, otherwise it is derived from its category. 435 of 437
+    // rows have a NULL department_id but a valid category, so without the
+    // fallback almost every product would reach the storefront with no
+    // department and could never be listed on a department page.
+    const products = (await this.db.prepare(`
+      SELECT p.*,
+             c.slug        AS category_slug,
+             c.name_ar     AS category_name,
+             c.code        AS category_code,
+             COALESCE(p.department_id, c.department_id) AS resolved_department_id,
+             d.slug        AS department_slug,
+             d.name_ar     AS department_name
+      FROM products p
+      LEFT JOIN categories c   ON p.category_id = c.id
+      LEFT JOIN departments d  ON d.id = COALESCE(p.department_id, c.department_id)
+      WHERE p.is_active = 1 AND (p.is_archived = 0 OR p.is_archived IS NULL)
+      ORDER BY p.sort_order ASC, p.id DESC
+    `).all()) || [];
     if (products.length === 0) return [];
 
     const allImages = (await this.db.prepare('SELECT id, product_id, image_path, is_primary, sort_order FROM product_images ORDER BY is_primary DESC, sort_order ASC, id ASC').all()) || [];

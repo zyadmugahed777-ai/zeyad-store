@@ -41,6 +41,21 @@ async function syncFrontend() {
         id: p.product_id,
         product_id: p.product_id,
         title: p.title,
+
+        // Taxonomy. Emitted in two shapes on purpose:
+        //   - categorySlug / departmentSlug drive page filtering
+        //   - category / subcategory are the names zfb-core.js already reads
+        //     in its compare and search scoring, which until now were always
+        //     undefined because nothing ever wrote them
+        categoryId: p.category_id ?? null,
+        categorySlug: p.category_slug || null,
+        categoryName: p.category_name || null,
+        categoryCode: p.category_code || null,
+        departmentId: p.resolved_department_id ?? null,
+        departmentSlug: p.department_slug || null,
+        departmentName: p.department_name || null,
+        category: p.department_name || null,
+        subcategory: p.category_name || null,
         price: p.price,
         oldPrice: p.old_price,
         rating: String(p.rating || '0.0'),

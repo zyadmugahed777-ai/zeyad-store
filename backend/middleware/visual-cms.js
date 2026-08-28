@@ -10,6 +10,7 @@ const cheerio = require('cheerio');
 const { cmsService } = require('../services/cms-service');
 const { getStorefrontData, offersFor } = require('../services/storefront-data-service');
 const { renderOffersSection } = require('../services/offer-render-service');
+const { injectCatalog } = require('../services/catalog-render-service');
 
 function cssPropertyNameToKebab(prop) {
   return prop.replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, '$1-$2').toLowerCase();
@@ -167,6 +168,12 @@ async function visualCmsMiddleware(req, res, next) {
             JSON.stringify(data).replace(/</g, '\u003c') +
             ';</script>'
           );
+
+          // Department pages ship their products as hardcoded cards, so a
+          // product added in the admin could never appear on one. Rebuild the
+          // page's main catalog grid from the database instead, using the same
+          // card markup the page already used.
+          injectCatalog($, baseSlug, data.products);
 
           // Offers are the one payload that also renders itself, because
           // nothing on the site was ever built to display them.

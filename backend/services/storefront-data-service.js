@@ -100,6 +100,29 @@ function publicBanner(b) {
   };
 }
 
+function publicProduct(p) {
+  const images = (p.images || []).map((i) => i.image_path).filter(Boolean);
+  return {
+    id: p.product_id,
+    dbId: p.id,
+    title: p.title,
+    price: p.price != null ? Number(p.price) : null,
+    oldPrice: p.old_price != null ? Number(p.old_price) : null,
+    brand: p.brand || null,
+    sku: p.sku || null,
+    stock_status: p.stock_status || 'in-stock',
+    image: images[0] || null,
+    categoryId: p.category_id ?? null,
+    categorySlug: p.category_slug || null,
+    categoryName: p.category_name || null,
+    categoryCode: p.category_code || null,
+    departmentId: p.resolved_department_id ?? null,
+    departmentSlug: p.department_slug || null,
+    departmentName: p.department_name || null,
+    subcategory: p.category_name || null
+  };
+}
+
 /** Drop the cache. Call after any admin write to these tables. */
 function invalidate() {
   cache = null;
@@ -126,7 +149,7 @@ async function getStorefrontData() {
     }
   };
 
-  const [departments, categories, offers, banners] = await Promise.all([
+  const [departments, categories, offers, banners, products] = await Promise.all([
     settle('departments', () => repos.departments.findAll({ status: '1' }), publicDepartment),
     settle('categories', () => repos.categories.findAll({ status: '1' }), publicCategory),
     settle('offers', () => repos.offers.findActive(now), publicOffer),
@@ -138,10 +161,14 @@ async function getStorefrontData() {
     settle('banners', async () => {
       const res = await repos.banners.findAll({ status: 'active', limit: 100 });
       return (res && res.banners) || [];
-    }, publicBanner)
+    }, publicBanner),
+    // Products carry their resolved department and category (the department is
+    // derived from the category when the product row has none), which is what
+    // lets a department page list what actually belongs to it.
+    settle('products', () => repos.products.findAllActiveForSync(), publicProduct)
   ]);
 
-  cache = { departments, categories, offers, banners };
+  cache = { departments, categories, offers, banners, products };
   cachedAt = Date.now();
   return cache;
 }
