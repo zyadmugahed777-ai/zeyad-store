@@ -5,6 +5,8 @@ const express = require('express');
 const session = require('express-session');
 const cors = require('cors');
 const helmet = require('helmet');
+const compression = require('compression');
+const webpMiddleware = require('./middleware/webp');
 const morgan = require('morgan');
 const errorHandler = require('./middleware/error');
 
@@ -84,6 +86,25 @@ app.use(cors({
 //   cdn.tailwindcss.com                 -- Tailwind (admin theme builder)
 //   fonts.googleapis.com/fonts.gstatic.com -- Google Fonts
 // ---------------------------------------------------------------------------
+// Compression. Every response was going out raw: a catalogue page is 350KB of
+// HTML, styles.css is 168KB, site.js is 85KB -- all of it highly compressible
+// text. On a VPS this is the single cheapest win available, and it matters
+// most on the phone connections that make up nearly all of this shop's
+// traffic. Must sit above the routes so it wraps their responses.
+app.use(compression({
+  // Below roughly a TCP segment there is nothing to gain and a little CPU to
+  // lose, so leave the small stuff alone.
+  threshold: 1024,
+  // 6 is zlib's default and the right trade here: 9 costs noticeably more CPU
+  // for a percent or two of size on text this size.
+  level: 6,
+  filter: (req, res) => {
+    // Honour a client that explicitly opts out.
+    if (req.headers['x-no-compression']) return false;
+    return compression.filter(req, res);
+  }
+}));
+
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -200,6 +221,43 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// Cache policy for the storefront's static files.
+//
+// Everything was going out as 'public, max-age=0', so a returning visitor
+// re-validated every stylesheet, script and image on every page view. On a VPS
+// that is a round trip per asset for content that rarely changes.
+//
+// The split is by how the file is addressed, not by guesswork:
+//   - HTML must stay fresh: it carries the injected admin data and the
+//     published visual-editor overrides, both of which change without the file
+//     changing name.
+//   - Images, fonts and media under /assets and /uploads are effectively
+//     immutable -- a new upload gets a new filename -- so they can be held for
+//     a year.
+//   - CSS and JS are referenced with a ?v= stamp that is bumped by hand, so
+//     they get a week with revalidation rather than a year: long enough to
+//     matter, short enough that a forgotten bump is not fatal.
+//   - products_db.js, products_db.json and zfb-config.js are excluded above
+//     and stay no-cache; they are rewritten on every admin save.
+app.use((req, res, next) => {
+  if (ALWAYS_FRESH.has(req.path)) return next();
+
+  const p = req.path;
+  if (/.(png|jpe?g|webp|gif|svg|ico|avif|woff2?|ttf|eot|mp4|webm)$/i.test(p)) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  } else if (/.(css|js)$/i.test(p)) {
+    res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+  } else if (/.html$/i.test(p) || p === '/') {
+    res.setHeader('Cache-Control', 'no-cache');
+  }
+  next();
+});
+
+// Hand a WebP twin to browsers that accept one. No markup changes: see
+// middleware/webp.js. Must run before express.static, or static would answer
+// with the original first.
+app.use(webpMiddleware);
 
 app.use(express.static(path.join(__dirname, '..'), { extensions: ['html'] }));
 
