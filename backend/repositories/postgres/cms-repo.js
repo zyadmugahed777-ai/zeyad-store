@@ -42,6 +42,55 @@ class PostgresCmsRepo extends PostgresBaseRepository {
   }
 
   /**
+   * Register a storefront page in the CMS registry, if it is not already there.
+   *
+   * ON CONFLICT DO NOTHING is deliberate: an operator may have renamed a page
+   * or marked it non-editable by hand, and a filesystem scan must never
+   * silently undo that.
+   *
+   * @param {Object} page
+   * @returns {Promise<boolean>} true when a new row was inserted
+   */
+  async registerPage(page) {
+    const res = await this.db.prepare(`
+      INSERT INTO cms_pages (slug, route, title_ar, title_en, page_type, editable, sort_order, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, TRUE)
+      ON CONFLICT (slug) DO NOTHING
+    `).run(
+      page.slug,
+      page.route || null,
+      page.title_ar || page.slug,
+      page.title_en || null,
+      page.page_type || 'static',
+      page.editable === false ? false : true,
+      Number.isFinite(Number(page.sort_order)) ? Number(page.sort_order) : 500
+    );
+    return !!(res && (res.changes || res.rowCount));
+  }
+
+  /**
+   * Open the legacy 'protected' pages (cart, checkout, login, account, search,
+   * track-order) to the visual editor, retyping them as 'functional'.
+   *
+   * These were locked out of the editor entirely. Visual edits only override
+   * text and styling by element id, so the lock cost more than it protected:
+   * the wording of a checkout button or a login error could not be changed at
+   * all. Retyping as part of the same statement makes this a one-time
+   * promotion -- once no 'protected' row is left, it does nothing on later
+   * boots and cannot re-open a page an operator has since locked by hand.
+   *
+   * @returns {Promise<number>} how many rows were promoted
+   */
+  async promoteProtectedPages() {
+    const res = await this.db.prepare(`
+      UPDATE cms_pages
+         SET editable = TRUE, page_type = 'functional'
+       WHERE page_type = 'protected'
+    `).run();
+    return (res && (res.changes || res.rowCount)) || 0;
+  }
+
+  /**
    * Get single page by numeric ID
    * @param {number|string} id
    * @returns {Object|null}

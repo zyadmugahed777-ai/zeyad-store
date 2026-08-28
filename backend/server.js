@@ -334,6 +334,28 @@ async function bootstrapDatabase() {
 
   const { ensureDefaultAdmin } = require('./middleware/auth');
   await ensureDefaultAdmin();
+
+  // Register any storefront page the CMS does not know about yet. The registry
+  // used to be a hardcoded array of 36 entries against 71 real pages, so nine
+  // of them could not be opened in the visual editor at all. Scanning the
+  // directory means a page added to the site is editable without a code change.
+  try {
+    const { getRepositories } = require('./repositories');
+    const { syncPageRegistry } = require('./services/page-registry-service');
+    const result = await syncPageRegistry(getRepositories());
+    if (result.added.length) {
+      console.log(`[CMS] Registered ${result.added.length} new page(s): ${result.added.join(', ')}`);
+    }
+    if (result.promoted) {
+      console.log(`[CMS] Opened ${result.promoted} previously locked page(s) to the visual editor.`);
+    }
+    if (result.orphaned.length) {
+      console.log(`[CMS] ${result.orphaned.length} registered page(s) have no HTML file: ${result.orphaned.join(', ')} -- left in place, they may own drafts.`);
+    }
+  } catch (err) {
+    // A registry hiccup must not stop the server from serving the store.
+    console.error('[CMS] Page registry sync failed:', err.message);
+  }
 }
 
 if (require.main === module) {
