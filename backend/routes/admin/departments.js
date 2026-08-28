@@ -3,6 +3,7 @@ const router = express.Router();
 const { getRepositories } = require('../../repositories');
 const { setFlash, logAction } = require('../../middleware/auth');
 const upload = require('../../middleware/upload');
+const { publicPathFor } = require('../../middleware/upload');
 const { parsePagination } = require('../../utils/helpers');
 
 // List Departments
@@ -52,10 +53,7 @@ router.post('/create', upload.single('image'), async (req, res) => {
       throw new Error('الاسم العربي والـ Slug مطلوبان');
     }
 
-    let imagePath = null;
-    if (req.file) {
-      imagePath = '/uploads/' + req.file.filename;
-    }
+    const imagePath = publicPathFor(req.file);
 
     const result = await departmentRepo.create({
       slug,
@@ -106,10 +104,7 @@ router.post('/:id/edit', upload.single('image'), async (req, res) => {
 
     const { slug, name_ar, name_en, icon, description_ar, description_en, sort_order, is_active } = req.body;
 
-    let imagePath = oldDepartment.image;
-    if (req.file) {
-      imagePath = '/uploads/' + req.file.filename;
-    }
+    const imagePath = publicPathFor(req.file) || oldDepartment.image;
 
     await departmentRepo.update(id, {
       slug,

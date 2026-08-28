@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { getRepositories } = require('../../repositories');
 const { setFlash } = require('../../middleware/auth');
 const upload = require('../../middleware/upload');
+const { publicPathFor } = require('../../middleware/upload');
 
 // List
 router.get('/', async (req, res, next) => {
@@ -35,7 +36,7 @@ router.post('/create', upload.single('image'), async (req, res) => {
     if (!name_ar) throw new Error('اسم الفرع مطلوب');
 
     let imagePath = null;
-    if (req.file) imagePath = '/uploads/' + req.file.filename;
+    if (req.file) imagePath = publicPathFor(req.file);
 
     await branchRepo.create({
       name_ar,
@@ -83,7 +84,7 @@ router.post('/:id/edit', upload.single('image'), async (req, res) => {
 
     const { name_ar, name_en, city, address, phone, whatsapp, google_maps, working_hours, sort_order, is_active } = req.body;
     let imagePath = old.image;
-    if (req.file) imagePath = '/uploads/' + req.file.filename;
+    if (req.file) imagePath = publicPathFor(req.file);
 
     await branchRepo.update(req.params.id, {
       name_ar,

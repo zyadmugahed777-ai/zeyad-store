@@ -6,6 +6,7 @@ const path = require('path');
 const sharp = require('sharp');
 const { setFlash, logAction } = require('../../middleware/auth');
 const upload = require('../../middleware/upload');
+const { publicPathFor } = require('../../middleware/upload');
 const { parsePagination } = require('../../utils/helpers');
 const { syncFrontend } = require('../../utils/sync-frontend');
 
@@ -93,7 +94,9 @@ router.post('/create', upload.single('image'), async (req, res) => {
       const webpPath = path.join(file.destination, webpFilename);
       await sharp(file.path).webp({ quality: 85 }).toFile(webpPath);
       if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
-      imagePath = '/uploads/media/' + webpFilename;
+      // Derived from where multer actually wrote the file rather than a
+      // hardcoded subfolder that happened to match.
+      imagePath = publicPathFor(file, webpFilename);
     }
 
     const result = await categoryRepo.create({
@@ -156,7 +159,9 @@ router.post('/:id/edit', upload.single('image'), async (req, res) => {
       const webpPath = path.join(file.destination, webpFilename);
       await sharp(file.path).webp({ quality: 85 }).toFile(webpPath);
       if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
-      imagePath = '/uploads/media/' + webpFilename;
+      // Derived from where multer actually wrote the file rather than a
+      // hardcoded subfolder that happened to match.
+      imagePath = publicPathFor(file, webpFilename);
     }
 
     await categoryRepo.update(id, {

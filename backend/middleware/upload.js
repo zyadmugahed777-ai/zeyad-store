@@ -133,8 +133,40 @@ const uploadProductImages = multer({ storage, fileFilter: productImageFilter, li
 const uploadProductMedia = multer({ storage, fileFilter: productMediaFilter, limits: { fileSize: maxSize } });
 const uploadReportImage = multer({ storage, fileFilter: reportImageFilter, limits: { fileSize: maxReportImageSize } });
 
+/**
+ * Public URL for a file multer just wrote.
+ *
+ * The storage engine below picks a SUBFOLDER (products, banners, offers,
+ * media, ...) based on the field name and route. Several routes ignored that
+ * and built their URL as '/uploads/' + file.filename, dropping the subfolder.
+ * The file landed in uploads/media/x.png while the database recorded
+ * /uploads/x.png, so express.static looked in uploads/ and answered 404 --
+ * every department and branch image uploaded through the admin panel was a
+ * broken link the moment it was saved, with no error shown to the operator.
+ *
+ * Deriving the URL from file.destination -- where multer actually put it --
+ * rather than restating the rule at each call site means the two cannot drift
+ * apart again.
+ *
+ * @param {Express.Multer.File} file  the file object multer attached
+ * @param {string} [overrideFilename] use when the route rewrote the file
+ *                                    afterwards (e.g. converted it to .webp)
+ * @returns {string|null} a path under /uploads, or null when there is no file
+ */
+function publicPathFor(file, overrideFilename) {
+  if (!file) return null;
+  const name = overrideFilename || file.filename;
+  if (!name) return null;
+
+  const dest = file.destination || UPLOAD_DIR;
+  const relDir = path.relative(UPLOAD_DIR, dest).split(path.sep).filter(Boolean).join('/');
+
+  return relDir ? `/uploads/${relDir}/${name}` : `/uploads/${name}`;
+}
+
 module.exports = upload;
 module.exports.upload = upload;
+module.exports.publicPathFor = publicPathFor;
 module.exports.uploadProductImages = uploadProductImages;
 module.exports.uploadProductMedia = uploadProductMedia;
 module.exports.uploadReportImage = uploadReportImage;
