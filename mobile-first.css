@@ -582,6 +582,70 @@
 
 
 /* --------------------------------------------------------------------------
+   4b. Two rows that ran off the side of the phone
+   --------------------------------------------------------------------------
+   Neither produced a scrollbar -- an ancestor was clipping them -- so they read
+   as fine while part of their content simply could not be reached. Measured at
+   375px:
+
+     .zfb-hero-perks-group    447px wide, 72px past the edge
+     .bedrooms-style-strip    788px wide, 413px past the edge
+
+   Different causes, so different fixes rather than one blanket rule.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 768px) {
+
+  /* Three delivery perks -- "سلم واستلم", "دفع آمن", "استرجاع سهل" -- in a
+     nowrap flex row totalling 431px. They are static reassurances, not a list
+     anyone would think to swipe, so they wrap onto a second line and all three
+     stay visible. Nothing is hidden behind a gesture. */
+  .zfb-hero-perks-group {
+    flex-wrap: wrap !important;
+    justify-content: center;
+    row-gap: 8px;
+    max-width: 100%;
+  }
+
+  .zfb-perk-item {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  /* The bedrooms style section was 788px wide and carrying a child already
+     named bedrooms-scroll-row -- the scrolling was meant to happen one level
+     in, but the outer block was stretching instead of letting it. Constrain
+     the outer, and let the row do what its name says. */
+  .bedrooms-style-strip,
+  .bedrooms-dual-section {
+    max-width: 100% !important;
+    overflow: hidden;
+  }
+
+  .bedrooms-strip-head {
+    max-width: 100% !important;
+  }
+
+  .bedrooms-scroll-row {
+    max-width: 100% !important;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .bedrooms-scroll-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bedrooms-scroll-row > * {
+    scroll-snap-align: start;
+    flex: 0 0 auto;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
    5. Contrast on gold surfaces
    --------------------------------------------------------------------------
    Measured, not assumed. White on the brand gold #c79a52 comes to 2.57:1 --
