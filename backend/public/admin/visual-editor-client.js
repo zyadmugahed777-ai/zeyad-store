@@ -3,6 +3,27 @@
  * Injected into the iframe preview to allow point-and-click editing with live bidirectional updates.
  */
 
+/**
+ * getComputedStyle reports colours as "rgb(r, g, b)" / "rgba(r, g, b, a)".
+ * <input type="color"> only accepts #rrggbb and quietly shows black for
+ * anything else, so convert before sending the value to the panel.
+ */
+function toHex(cssColor) {
+  if (!cssColor) return '';
+  const m = String(cssColor).match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+  if (!m) return /^#[0-9a-f]{6}$/i.test(cssColor) ? cssColor : '';
+  const hex = (n) => Number(n).toString(16).padStart(2, '0');
+  return '#' + hex(m[1]) + hex(m[2]) + hex(m[3]);
+}
+
+/** A fully transparent background has no meaningful colour to show. */
+function isTransparent(cssColor) {
+  if (!cssColor) return true;
+  if (cssColor === 'transparent') return true;
+  const m = String(cssColor).match(/rgba\(\s*\d+[,\s]+\d+[,\s]+\d+[,\s]+([\d.]+)\s*\)/i);
+  return !!(m && Number(m[1]) === 0);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   console.log('[ZFB Visual CMS] Client initialized in preview iframe.');
 
@@ -61,8 +82,16 @@ document.addEventListener('DOMContentLoaded', () => {
         alt: el.alt || el.getAttribute('alt') || '',
         href: el.href || el.getAttribute('href') || '',
         styles: {
+          // Colours are handed over as #rrggbb as well as raw, because
+          // <input type="color"> silently falls back to #000000 when given the
+          // rgb() string getComputedStyle returns -- which made every colour
+          // picker in the panel open on black regardless of the real colour.
           color: computed.color,
+          colorHex: toHex(computed.color),
           backgroundColor: computed.backgroundColor,
+          backgroundColorHex: toHex(computed.backgroundColor),
+          backgroundIsTransparent: isTransparent(computed.backgroundColor),
+          fontFamily: computed.fontFamily,
           fontSize: computed.fontSize,
           fontWeight: computed.fontWeight,
           textAlign: computed.textAlign,

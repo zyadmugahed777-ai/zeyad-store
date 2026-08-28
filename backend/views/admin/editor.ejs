@@ -445,8 +445,35 @@
       }
     });
 
+    // The fonts the storefront actually loads, plus system stacks that need no
+    // download. Offering a font the page never fetches would silently fall back
+    // to the default and look like the control did nothing.
+    const FONT_CHOICES = [
+      { value: '', label: 'افتراضي (كما هو)' },
+      { value: '"IBM Plex Sans Arabic", Tahoma, Arial, sans-serif', label: 'IBM Plex Sans Arabic (خط الموقع)' },
+      { value: 'Tahoma, Arial, sans-serif', label: 'Tahoma' },
+      { value: '"Segoe UI", Tahoma, sans-serif', label: 'Segoe UI' },
+      { value: 'Arial, Helvetica, sans-serif', label: 'Arial' },
+      { value: '"Times New Roman", serif', label: 'Times New Roman' },
+      { value: 'Georgia, serif', label: 'Georgia' },
+      { value: '"Courier New", monospace', label: 'Courier New (ثابت العرض)' }
+    ];
+
+    // getComputedStyle normalises quotes and spacing, so an exact string match
+    // against the option value almost never holds. Compare the first family
+    // name instead.
+    function matchesFont(computedFamily, optionValue) {
+      if (!optionValue) return false;
+      const first = (s) => String(s || '').split(',')[0].replace(/["']/g, '').trim().toLowerCase();
+      return first(computedFamily) === first(optionValue);
+    }
+
     // Render Context Properties
     function renderProperties(el) {
+      // Pre-fill every control from the element's current computed style.
+      // The panel used to render blank inputs, so an operator could not see
+      // what a value was before changing it -- only what they had typed.
+      const cur = el.styles || {};
       const isImg = el.tagName === 'IMG' || el.elementType === 'image';
       const isBtn = el.tagName === 'BUTTON' || el.elementType === 'button';
       const isLink = el.tagName === 'A' || el.elementType === 'link';
@@ -522,18 +549,23 @@
         <hr style="border: 0; border-top: 1px solid var(--border); margin: 16px 0;">
         <h4 style="font-size: 12px; color: var(--primary); margin-bottom: 10px;">تخصيص المظهر (${activeDeviceMode.toUpperCase()})</h4>
         
+        <div class="form-group">
+          <label class="form-label">نوع الخط (Font Family)</label>
+          <select class="form-control" id="style-fontFamily">
+            ${FONT_CHOICES.map(f => `<option value="${f.value}" ${matchesFont(cur.fontFamily, f.value) ? 'selected' : ''}>${f.label}</option>`).join('')}
+          </select>
+        </div>
+
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div class="form-group">
             <label class="form-label">حجم الخط (Font Size)</label>
-            <input type="text" class="form-control" id="style-fontSize" placeholder="e.g. 18px">
+            <input type="text" class="form-control" id="style-fontSize" placeholder="e.g. 18px" value="${cur.fontSize || ''}">
           </div>
           <div class="form-group">
             <label class="form-label">وزن الخط (Font Weight)</label>
             <select class="form-control" id="style-fontWeight">
-              <option value="">افتراضي</option>
-              <option value="400">عادي (400)</option>
-              <option value="600">متوسط (600)</option>
-              <option value="700">عريض (700)</option>
+              ${[['','افتراضي'],['300','خفيف (300)'],['400','عادي (400)'],['500','وسط (500)'],['600','متوسط (600)'],['700','عريض (700)'],['800','عريض جداً (800)']]
+                .map(([v,l]) => `<option value="${v}" ${String(cur.fontWeight || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -541,17 +573,42 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div class="form-group">
             <label class="form-label">لون النص</label>
-            <input type="color" class="form-control" id="style-color" style="height: 38px; padding: 2px;">
+            <input type="color" class="form-control" id="style-color" style="height: 38px; padding: 2px;" value="${cur.colorHex || '#000000'}">
           </div>
           <div class="form-group">
-            <label class="form-label">لون الخلفية</label>
-            <input type="color" class="form-control" id="style-backgroundColor" style="height: 38px; padding: 2px;">
+            <label class="form-label">لون الخلفية ${cur.backgroundIsTransparent ? '<span style="color: var(--text-muted); font-weight: 400;">(شفافة حالياً)</span>' : ''}</label>
+            <input type="color" class="form-control" id="style-backgroundColor" style="height: 38px; padding: 2px;" value="${cur.backgroundColorHex || '#ffffff'}">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label class="form-label">محاذاة النص</label>
+            <select class="form-control" id="style-textAlign">
+              ${[['','افتراضي'],['right','يمين'],['center','وسط'],['left','يسار'],['justify','ضبط']]
+                .map(([v,l]) => `<option value="${v}" ${String(cur.textAlign || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">تباعد الأسطر</label>
+            <input type="text" class="form-control" id="style-lineHeight" placeholder="e.g. 1.8" value="${cur.lineHeight === 'normal' ? '' : (cur.lineHeight || '')}">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label class="form-label">الهوامش الداخلية (Padding)</label>
+            <input type="text" class="form-control" id="style-padding" placeholder="e.g. 16px 24px" value="${cur.padding || ''}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">الهوامش الخارجية (Margin)</label>
+            <input type="text" class="form-control" id="style-margin" placeholder="e.g. 0 0 24px" value="${cur.margin || ''}">
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">الهوامش الداخلية (Padding)</label>
-          <input type="text" class="form-control" id="style-padding" placeholder="e.g. 16px 24px">
+          <label class="form-label">استدارة الحواف (Border Radius)</label>
+          <input type="text" class="form-control" id="style-borderRadius" placeholder="e.g. 12px" value="${cur.borderRadius === '0px' ? '' : (cur.borderRadius || '')}">
         </div>
       `;
 
@@ -582,22 +639,41 @@
         });
       }
 
-      // Styles
-      ['fontSize', 'fontWeight', 'color', 'backgroundColor', 'padding'].forEach(key => {
+      // Styles. 'change' as well as 'input' because <select> fires only
+      // 'change' in some browsers, which is why the font-weight dropdown could
+      // look inert while the text boxes worked.
+      [
+        'fontFamily', 'fontSize', 'fontWeight',
+        'color', 'backgroundColor',
+        'textAlign', 'lineHeight',
+        'padding', 'margin', 'borderRadius'
+      ].forEach(key => {
         const styleInp = document.getElementById(`style-${key}`);
-        if (styleInp) {
-          styleInp.addEventListener('input', (e) => {
-            if (!currentStyles[activeDeviceMode]) currentStyles[activeDeviceMode] = {};
-            currentStyles[activeDeviceMode][key] = e.target.value;
+        if (!styleInp) return;
 
-            const st = {};
-            st[key] = e.target.value;
-            iframe.contentWindow.postMessage({
-              type: 'UPDATE_ELEMENT',
-              payload: { vid: el.vid, styles: st, device: activeDeviceMode }
-            }, '*');
-          });
-        }
+        const apply = (e) => {
+          if (!currentStyles[activeDeviceMode]) currentStyles[activeDeviceMode] = {};
+          const value = e.target.value;
+
+          if (value === '') {
+            // An emptied field means "stop overriding this", not "set it to
+            // empty string" -- otherwise clearing a box baked a broken
+            // declaration into the published CSS.
+            delete currentStyles[activeDeviceMode][key];
+          } else {
+            currentStyles[activeDeviceMode][key] = value;
+          }
+
+          const st = {};
+          st[key] = value;
+          iframe.contentWindow.postMessage({
+            type: 'UPDATE_ELEMENT',
+            payload: { vid: el.vid, styles: st, device: activeDeviceMode }
+          }, '*');
+        };
+
+        styleInp.addEventListener('input', apply);
+        styleInp.addEventListener('change', apply);
       });
     }
 
