@@ -1,4 +1,7 @@
 const express = require('express');
+const cheerio = require('cheerio');
+const fs = require('fs');
+const path = require('path');
 const router = express.Router();
 const { cmsService } = require('../../services/cms-service');
 const { requireAuth, logAction } = require('../../middleware/auth');
@@ -86,7 +89,40 @@ router.post('/publish', express.json(), async (req, res) => {
       await logAction(userId, 'cms_publish', 'cms_pages', String(page_id), result);
     } catch (_) {}
 
-    res.json({ success: true, message: 'تم نشر التعديلات بنجاح وأصبحت مباشرة على الموقع العام', data: result });
+    // Publishing used to report unconditional success. An edit whose element
+    // is no longer on the page -- because the page was rewritten and its ids
+    // regenerated -- is silently skipped when the page is rendered, so the
+    // operator was told "تم النشر بنجاح" and then saw nothing change. Three of
+    // the six real saved edits on index.html were orphaned exactly this way.
+    // Count what actually resolves and say so.
+    let orphaned = 0;
+    let applied = 0;
+    try {
+      const page = await cmsService.getPageById(page_id);
+      const slug = page && page.slug;
+      const filePath = slug && path.join(__dirname, '..', '..', '..', slug + '.html');
+      if (filePath && fs.existsSync(filePath)) {
+        const $ = cheerio.load(fs.readFileSync(filePath, 'utf8'));
+        const published = await cmsService.getPublishedContent(slug);
+        published.forEach((item, vid) => {
+          if ($('[data-vid="' + vid + '"]').length > 0) applied++;
+          else orphaned++;
+        });
+      }
+    } catch (_) {
+      // Counting is a courtesy; never let it turn a successful publish into
+      // a failure.
+    }
+
+    const message = orphaned > 0
+      ? `تم نشر ${applied} عنصر. ${orphaned} تعديل لم يعد له عنصر في الصفحة (تغيّرت الصفحة بعد حفظه) ولن يظهر.`
+      : 'تم نشر التعديلات بنجاح وأصبحت مباشرة على الموقع العام';
+
+    res.json({
+      success: true,
+      message,
+      data: Object.assign({}, result, { applied_elements: applied, orphaned_elements: orphaned })
+    });
   } catch (err) {
     console.error('Editor publish error:', err);
     res.status(400).json({ success: false, message: err.message });

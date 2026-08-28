@@ -399,6 +399,13 @@
 
     let currentElement = null;
     let activeDeviceMode = 'desktop'; // desktop | tablet | mobile
+
+    // Which colour theme an edit applies to. 'both' keeps the old behaviour
+    // and is the default, so nothing already saved changes meaning. Choosing
+    // dark or light writes into a "<device>.<theme>" bucket, which the page
+    // renderer emits under :root[data-theme="..."] -- so a dark-mode tweak
+    // cannot leak into the light page and vice versa.
+    let activeThemeScope = 'both'; // both | dark | light
     let currentStyles = { global: {}, desktop: {}, tablet: {}, mobile: {} };
 
     // Handle Page Selection
@@ -480,6 +487,17 @@
       const isSection = el.tagName === 'SECTION' || el.elementType === 'section';
 
       let html = `
+        <div class="scope-pill" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label style="display:flex; align-items:center; gap:6px; font-size:12px;">
+            <span class="material-symbols-rounded" style="font-size:14px;">contrast</span>
+            يُطبَّق على:
+            <select id="themeScopeSelect" style="font-size:12px; padding:2px 6px; border-radius:6px; background:var(--bg); color:var(--text); border:1px solid var(--border);">
+              <option value="both">الوضعين معاً</option>
+              <option value="light">الوضع النهاري فقط</option>
+              <option value="dark">الوضع الليلي فقط</option>
+            </select>
+          </label>
+        </div>
         <div class="scope-pill">
           <span class="material-symbols-rounded" style="font-size: 14px;">devices</span>
           جهاز التعديل الحالي: ${activeDeviceMode.toUpperCase()}
@@ -652,16 +670,19 @@
         if (!styleInp) return;
 
         const apply = (e) => {
-          if (!currentStyles[activeDeviceMode]) currentStyles[activeDeviceMode] = {};
+          const bucket = activeThemeScope === 'both'
+            ? activeDeviceMode
+            : activeDeviceMode + '.' + activeThemeScope;
+          if (!currentStyles[bucket]) currentStyles[bucket] = {};
           const value = e.target.value;
 
           if (value === '') {
             // An emptied field means "stop overriding this", not "set it to
             // empty string" -- otherwise clearing a box baked a broken
             // declaration into the published CSS.
-            delete currentStyles[activeDeviceMode][key];
+            delete currentStyles[bucket][key];
           } else {
-            currentStyles[activeDeviceMode][key] = value;
+            currentStyles[bucket][key] = value;
           }
 
           const st = {};
@@ -721,6 +742,22 @@
     }
 
     // Save Draft
+    document.addEventListener('change', (e) => {
+      if (!e.target || e.target.id !== 'themeScopeSelect') return;
+      activeThemeScope = e.target.value;
+      // Show the preview in the theme being edited, so what the operator sees
+      // is the thing they are changing.
+      const iframeDoc = document.getElementById('previewIframe');
+      try {
+        if (iframeDoc && iframeDoc.contentDocument && activeThemeScope !== 'both') {
+          iframeDoc.contentDocument.documentElement.setAttribute('data-theme', activeThemeScope);
+        }
+      } catch (_) {
+        // Cross-origin should not happen for a same-origin preview, but a
+        // failure here must never break the selector.
+      }
+    });
+
     document.getElementById('saveDraftBtn').addEventListener('click', async () => {
       if (!currentElement) return alert('الرجاء تحديد عنصر لتعديله أولاً.');
 
@@ -862,7 +899,11 @@
           });
           historyList.innerHTML = html;
         } else {
-          historyList.innerHTML = '<p class="text-center py-4">لا توجد مراجعات مسجلة لهذه الصفحة بعد.</p>';
+          // Say why it is empty, rather than leaving the operator wondering
+          // whether the panel is broken.
+          historyList.innerHTML =
+            '<p class="text-center py-4">لا توجد مراجعات لهذه الصفحة بعد.' +
+            '<br><small style="color: var(--text-muted);">تُسجَّل نسخة في كل مرة تضغط «نشر فوري»، ويمكنك الرجوع إليها من هنا.</small></p>';
         }
       } catch (err) {
         historyList.innerHTML = `<p class="text-danger py-4">حدث خطأ: ${err.message}</p>`;
@@ -872,6 +913,16 @@
     function closeHistoryModal() {
       historyModal.style.display = 'none';
     }
+
+    // The history panel covers the page and used to be dismissable only by its
+    // small × -- which reads as the page having frozen. Clicking the backdrop
+    // or pressing Escape closes it, the way every other dialog does.
+    historyModal.addEventListener('click', (e) => {
+      if (e.target === historyModal) closeHistoryModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && historyModal.style.display === 'flex') closeHistoryModal();
+    });
 
     async function performRollback(revId) {
       if (!confirm(`هل أنت متأكد من استرجاع النسخة المنشورة رقم #${revId}؟ سيتم تطبيقها فوراً على المسودة والموقع العام.`)) return;

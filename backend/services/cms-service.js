@@ -29,7 +29,22 @@ function sanitizeStyles(stylesObj) {
   if (!stylesObj || typeof stylesObj !== 'object') return {};
   const cleaned = {};
 
-  ['global', 'desktop', 'tablet', 'mobile'].forEach(view => {
+  // Buckets are a device, optionally narrowed to one colour theme:
+  //   global, desktop, tablet, mobile          -- applies in both themes
+  //   global.dark, desktop.light, mobile.dark  -- applies in that theme only
+  //
+  // This list used to be the four device names alone, and anything else was
+  // dropped without a word -- so a dark-mode-only edit was accepted by the
+  // editor, reported as saved, and silently discarded here. The device half is
+  // still checked against a fixed list and the theme half against exactly two
+  // values, so nothing arbitrary reaches a CSS selector.
+  const DEVICES = ['global', 'desktop', 'tablet', 'mobile'];
+  const THEMES = ['dark', 'light'];
+  const allowedBuckets = DEVICES.concat(
+    DEVICES.flatMap((d) => THEMES.map((th) => d + '.' + th))
+  );
+
+  allowedBuckets.forEach(view => {
     if (stylesObj[view] && typeof stylesObj[view] === 'object') {
       cleaned[view] = {};
       for (const [k, v] of Object.entries(stylesObj[view])) {

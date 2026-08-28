@@ -17,11 +17,42 @@ function cssPropertyNameToKebab(prop) {
   return prop.replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, '$1-$2').toLowerCase();
 }
 
+/**
+ * Scope a rule to a theme when the style bucket names one.
+ *
+ * The editor stores styles under a device bucket -- global, desktop, tablet,
+ * mobile -- and now optionally a theme suffix: "desktop.dark", "global.light".
+ * A rule with no suffix applies in both themes, which is what every style
+ * saved so far does, so nothing already published changes behaviour.
+ *
+ * The site switches themes by setting data-theme on the root element
+ * (assets/js/core/theme.js), so that is what the selector keys off.
+ */
+function scopeSelector(vid, theme) {
+  const target = '[data-vid="' + vid + '"]';
+  if (theme === 'dark') return ':root[data-theme="dark"] ' + target;
+  if (theme === 'light') return ':root[data-theme="light"] ' + target;
+  return target;
+}
+
+/** Split "desktop.dark" into its device and theme halves. */
+function splitBucket(name) {
+  const parts = String(name).split('.');
+  const theme = parts[1] === 'dark' || parts[1] === 'light' ? parts[1] : null;
+  return { device: parts[0], theme };
+}
+
 function buildResponsiveCssBlock(overridesMap) {
   let desktopRules = [];
   let tabletRules = [];
   let mobileRules = [];
   let globalRules = [];
+
+  const bucketFor = (device) =>
+    device === 'desktop' ? desktopRules
+      : device === 'tablet' ? tabletRules
+      : device === 'mobile' ? mobileRules
+      : globalRules;
 
   overridesMap.forEach((item, vid) => {
     if (!item.styles) return;
@@ -67,6 +98,27 @@ function buildResponsiveCssBlock(overridesMap) {
       }
       if (decls.length > 0) {
         mobileRules.push(`[data-vid="${vid}"] { ${decls.join(' ')} }`);
+      }
+    }
+    // Theme-scoped buckets: "desktop.dark", "global.light" and so on. These
+    // sit alongside the plain device buckets above rather than replacing them,
+    // so an edit made before theme scoping existed still applies in both
+    // themes exactly as it did.
+    for (const bucketName of Object.keys(item.styles)) {
+      if (bucketName.indexOf('.') === -1) continue;
+      const styleSet = item.styles[bucketName];
+      if (!styleSet || Object.keys(styleSet).length === 0) continue;
+
+      const split = splitBucket(bucketName);
+      if (!split.theme) continue;
+
+      const themeDecls = [];
+      for (const [k, v] of Object.entries(styleSet)) {
+        if (v === null || v === undefined || v === '') continue;
+        themeDecls.push(cssPropertyNameToKebab(k) + ': ' + v + ' !important;');
+      }
+      if (themeDecls.length > 0) {
+        bucketFor(split.device).push(scopeSelector(vid, split.theme) + ' { ' + themeDecls.join(' ') + ' }');
       }
     }
   });
