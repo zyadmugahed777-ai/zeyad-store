@@ -487,6 +487,12 @@ router.post('/:id/edit', productUploadHandler, async (req, res) => {
     await variants.saveSizes(productRepo.db, productId, variants.parseSizes(req.body));
     await variants.saveImageColors(productRepo.db, productId, variants.parseImageColors(req.body));
 
+    // Specifications. The form had no way to enter these at all -- it carried
+    // a note saying they were "managed from separate pages", and no such page
+    // exists -- so the product page's specs table could only ever show what
+    // was seeded directly into the database.
+    await variants.saveSpecs(productRepo.db, productId, variants.parseSpecs(req.body));
+
     // Invalidate API search cache immediately
     try { invalidateProductCache(); } catch (_) {}
 

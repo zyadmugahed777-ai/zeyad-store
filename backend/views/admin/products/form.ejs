@@ -432,6 +432,42 @@
             </button>
           </div>
 
+          <!-- Specifications the operator writes themselves -->
+          <div class="glass-card mb-4">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+              <h2 style="font-size:1.1rem; margin:0; color:var(--primary-color); display:flex; align-items:center; gap:8px;">
+                <span class="material-symbols-rounded" style="color:var(--primary-gold,#c79a52);">checklist</span>
+                المواصفات (اختياري)
+              </h2>
+              <span class="badge" style="background:rgba(199,154,82,.15); color:var(--primary-gold,#c79a52); font-size:11px; padding:4px 8px; border-radius:6px;">
+                تظهر في صفحة المنتج
+              </span>
+            </div>
+
+            <p class="text-muted" style="font-size:12px; margin-top:0;">
+              اكتب العنوان وقيمته بنفسك — مثل <strong>الاستهلاك</strong> → <strong>تستهلك 50 وات فقط</strong>،
+              أو <strong>الخشب</strong> → <strong>خشب ماليزي درجة أولى</strong>.
+              اتركه فارغاً ولن تظهر أي مواصفات للمنتج.
+            </p>
+
+            <div id="specs_rows">
+              <% (specs || []).forEach(function (sp) { %>
+                <div class="spec-row" style="display:grid; grid-template-columns:1fr 1.6fr 40px; gap:8px; margin-bottom:8px;">
+                  <input type="text" name="spec_label[]" class="form-control" value="<%= sp.label %>" placeholder="العنوان، مثل: الاستهلاك">
+                  <input type="text" name="spec_value[]" class="form-control" value="<%= sp.value %>" placeholder="القيمة، مثل: تستهلك 50 وات فقط">
+                  <button type="button" class="btn btn-outline" onclick="removeSpecRow(this)" title="حذف هذه المواصفة" style="padding:6px;">
+                    <span class="material-symbols-rounded" style="font-size:18px;">delete</span>
+                  </button>
+                </div>
+              <% }) %>
+            </div>
+
+            <button type="button" class="btn btn-outline" onclick="addSpecRow()" style="margin-top:6px;">
+              <span class="material-symbols-rounded" style="font-size:18px;">add</span>
+              إضافة مواصفة
+            </button>
+          </div>
+
         </div>
 
         <!-- SIDEBAR (Right Column) -->
@@ -544,7 +580,7 @@
               معاينة المنتج في المتجر
             </a>
             <% } %>
-            <p class="text-muted mt-3" style="font-size: 12px;">المواصفات والألوان يتم إدارتها من صفحات منفصلة بعد حفظ المنتج الأساسي.</p>
+            <p class="text-muted mt-3" style="font-size: 12px;">الألوان والأحجام والمواصفات تُدار من الأقسام أدناه في هذه الصفحة نفسها.</p>
           </div>
 
         </div>
@@ -910,6 +946,26 @@ function renderColorBadges() {
       <button type="button" onclick="removeColorTag('${name.replace(/'/g, "\\'")}')" style="background:none; border:none; color: inherit; cursor:pointer; padding:0; line-height:1; font-weight:bold; font-size: 14px;">×</button>
     </span>
   `).join('');
+}
+
+function addSpecRow() {
+  const box = document.getElementById('specs_rows');
+  if (!box) return;
+  const row = document.createElement('div');
+  row.className = 'spec-row';
+  row.style.cssText = 'display:grid; grid-template-columns:1fr 1.6fr 40px; gap:8px; margin-bottom:8px;';
+  row.innerHTML =
+    '<input type="text" name="spec_label[]" class="form-control" placeholder="العنوان، مثل: الاستهلاك">' +
+    '<input type="text" name="spec_value[]" class="form-control" placeholder="القيمة، مثل: تستهلك 50 وات فقط">' +
+    '<button type="button" class="btn btn-outline" onclick="removeSpecRow(this)" title="حذف هذه المواصفة" style="padding:6px;">' +
+      '<span class="material-symbols-rounded" style="font-size:18px;">delete</span></button>';
+  box.appendChild(row);
+  row.querySelector('input').focus();
+}
+
+function removeSpecRow(btn) {
+  const row = btn.closest('.spec-row');
+  if (row) row.remove();
 }
 
 function addSizeRow(label, price) {

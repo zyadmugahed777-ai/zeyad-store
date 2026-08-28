@@ -104,16 +104,7 @@
       "/uploads/products/prod-1787894814666-424390.webp"
     ],
     "video": "",
-    "colors": [
-      {
-        "name": "أزرق",
-        "hex": "#1976D2"
-      },
-      {
-        "name": "بيج",
-        "hex": "#D2B48C"
-      }
-    ],
+    "colors": [],
     "colorImages": {},
     "sizes": [],
     "isNew": false,

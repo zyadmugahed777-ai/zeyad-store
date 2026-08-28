@@ -56,6 +56,40 @@ function parseImageColors(body) {
   return map;
 }
 
+/**
+ * Parse the admin form's specification rows.
+ *
+ * The operator writes both halves: a heading such as "الاستهلاك" and its value
+ * "تستهلك 50 وات فقط". Nothing is chosen for them and nothing is defaulted --
+ * a product with no rows shows no specifications at all, exactly as before.
+ */
+function parseSpecs(body) {
+  const labels = [].concat(body['spec_label[]'] || body.spec_label || []);
+  const values = [].concat(body['spec_value[]'] || body.spec_value || []);
+
+  const out = [];
+  for (let i = 0; i < labels.length; i++) {
+    const label = String(labels[i] == null ? '' : labels[i]).trim();
+    const value = String(values[i] == null ? '' : values[i]).trim();
+    // Both halves are required: a heading with no value, or a value with no
+    // heading, would render as a broken row on the product page.
+    if (!label || !value) continue;
+    out.push({ label, value, sort_order: out.length + 1 });
+  }
+  return out;
+}
+
+/** Replace a product's specifications wholesale. Empty list clears them. */
+async function saveSpecs(db, productId, specs) {
+  await db.prepare('DELETE FROM product_specs WHERE product_id = ?').run(productId);
+  for (const s of specs) {
+    await db.prepare(
+      'INSERT INTO product_specs (product_id, label, value, sort_order) VALUES (?, ?, ?, ?)'
+    ).run(productId, s.label, s.value, s.sort_order);
+  }
+  return specs.length;
+}
+
 /** Replace a product's sizes wholesale. Empty list clears them. */
 async function saveSizes(db, productId, sizes) {
   await db.prepare('DELETE FROM product_sizes WHERE product_id = ?').run(productId);
@@ -123,6 +157,8 @@ function imageForColor(images, chosenColor) {
 }
 
 module.exports = {
+  parseSpecs,
+  saveSpecs,
   parseSizes,
   parseImageColors,
   saveSizes,
