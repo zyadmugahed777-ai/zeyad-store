@@ -5,6 +5,9 @@
  */
 
 const fs = require('fs');
+// Building HTML strings here rather than in a template literal, so a line
+// break is written as a value rather than smuggled through an escape.
+const NEWLINE = String.fromCharCode(10);
 const path = require('path');
 const cheerio = require('cheerio');
 const { cmsService } = require('../services/cms-service');
@@ -12,6 +15,7 @@ const { getStorefrontData, offersFor } = require('../services/storefront-data-se
 const { renderOffersSection } = require('../services/offer-render-service');
 const { injectCatalog } = require('../services/catalog-render-service');
 const { injectCategoryStrip } = require('../services/category-strip-service');
+const { buildProductSeo } = require('../services/product-seo-service');
 
 function cssPropertyNameToKebab(prop) {
   return prop.replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, '$1-$2').toLowerCase();
@@ -247,6 +251,50 @@ async function visualCmsMiddleware(req, res, next) {
               }))
               .sort((a, b) => b.productCount - a.productCount || a.sortOrder - b.sortOrder);
             injectCategoryStrip($, baseSlug, deptCategories, activeCategory);
+          }
+
+          // Pages that must never appear in a search result.
+          //
+          // robots.txt already disallows these, but Disallow only stops the
+          // crawl -- it does not stop indexing. A URL that Google finds linked
+          // from anywhere can still be listed, showing a bare title and no
+          // description, because the crawler was told not to look inside. The
+          // meta tag is the instruction that actually removes it, and for it
+          // to be read the page must stay crawlable, which it is.
+          const NOINDEX_PAGES = new Set([
+            'cart', 'checkout', 'confirmation', 'account', 'account-profile',
+            'account-reservations', 'account-reservation-detail', 'account-support',
+            'login', 'wishlist', 'compare', 'track-order'
+          ]);
+          if (NOINDEX_PAGES.has(baseSlug)) {
+            $('meta[name="robots"]').remove();
+            $('head').prepend('<meta name="robots" content="noindex, nofollow">' + NEWLINE);
+          }
+
+          // product.html is one file serving all 403 products, so each was
+          // handed to crawlers and social scrapers with the same title, the
+          // same description, no og:image, and -- worst -- a canonical
+          // pointing at the id-less URL. The sitemap lists 402 product URLs
+          // and every one of them was declaring itself a duplicate of a single
+          // page, which resolves by dropping the products from the index.
+          if (baseSlug === 'product' && req.query.id) {
+            const product = (data.products || []).find(
+              (p) => String(p.id) === String(req.query.id)
+            );
+            if (product) {
+              const seo = buildProductSeo(product);
+              if (seo) {
+                // Remove the placeholders first: two titles or two canonicals
+                // on a page leaves the crawler to pick one arbitrarily.
+                $('title').remove();
+                $('meta[name="description"]').remove();
+                $('link[rel="canonical"]').remove();
+                $('meta[property^="og:"]').remove();
+                $('meta[name^="twitter:"]').remove();
+                $('meta[property^="product:"]').remove();
+                $('head').prepend(seo.tags.join(NEWLINE + '  ') + NEWLINE + '  ' + seo.jsonLd + NEWLINE);
+              }
+            }
           }
 
           // Offers are the one payload that also renders itself, because

@@ -243,7 +243,12 @@
   }
 
   function renderSummary(product) {
-    document.title = `${product.title} - متجر زياد للتجارة`;
+    // Match the title the server already rendered into the HTML, so the
+    // browser tab and the search result read the same. The server format is
+    // "name | brand | زياد للتجارة"; rewriting it differently here made the
+    // two disagree for no reason.
+    document.title = [product.title, product.brand, 'زياد للتجارة']
+      .filter(Boolean).join(' | ');
     const titleEl = qs("product-title");
     if (titleEl) titleEl.textContent = product.title;
 
@@ -325,7 +330,15 @@
     if (item.type === "video") {
       stage.innerHTML = `<video controls playsinline webkit-playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain;background:#000;border-radius:inherit;"><source src="${item.src}">متصفحك لا يدعم تشغيل الفيديو</video>`;
     } else {
-      stage.innerHTML = `<img src="${item.src}" alt="${currentProduct.title}" style="width:100%;height:100%;object-fit:contain;transition:transform 0.25s ease;" />`;
+      // The gallery image is the largest thing on the page and, for a visitor
+      // arriving from an ad, the whole reason they clicked. It is the LCP
+      // element, so it must not be lazy and should be fetched ahead of the
+      // page's other images. decoding="async" keeps the decode off the main
+      // thread so it never blocks the first paint.
+      const isFirst = index === 0;
+      stage.innerHTML = `<img src="${item.src}" alt="${currentProduct.title}" ` +
+        `loading="eager" decoding="async"${isFirst ? ' fetchpriority="high"' : ''} ` +
+        `style="width:100%;height:100%;object-fit:contain;transition:transform 0.25s ease;" />`;
     }
 
     document.querySelectorAll(".product-thumb").forEach((thumb, thumbIndex) => {

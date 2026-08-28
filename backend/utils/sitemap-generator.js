@@ -123,16 +123,34 @@ async function generateSitemapXml() {
   } catch (_) {}
 
   // 4. Add all active products via repository
+  //
+  // Development leftovers are kept out. Three products still carrying test
+  // identifiers were being listed for indexing, which would have put
+  // "منتج اختبار السلة" in front of a customer arriving from a search result.
+  // This is a safety net for the sitemap only -- it changes no data and hides
+  // nothing from the site itself. The rows themselves should be deleted; that
+  // is a separate decision and it is flagged rather than taken here.
+  const LOOKS_LIKE_TEST = /^(TEST|CART-TEST|FIN-TEST|P2A-TEST|SEED)[-_]/i;
+  const TEST_TITLE = /(تجريبي|اختبار|test)/i;
+
   let productCount = 0;
+  let excludedTest = 0;
   try {
     const products = await repos.products.findForSitemap();
     if (Array.isArray(products)) {
-      productCount = products.length;
       for (const p of products) {
-        const prodId = p.product_id || p.id;
+        const prodId = String(p.product_id || p.id || '');
+        if (LOOKS_LIKE_TEST.test(prodId) || TEST_TITLE.test(String(p.title || ''))) {
+          excludedTest++;
+          continue;
+        }
+        productCount++;
         const prodPath = '/product.html?id=' + encodeURIComponent(prodId);
         addUrl(SITE_URL + prodPath, p.updated_at || p.created_at, 'weekly', '0.8');
       }
+    }
+    if (excludedTest > 0) {
+      console.log('  Sitemap: skipped ' + excludedTest + ' product(s) that look like test data.');
     }
   } catch (err) {
     console.error('Error fetching products for sitemap:', err);
