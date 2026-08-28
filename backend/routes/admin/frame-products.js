@@ -43,13 +43,13 @@ router.post('/', async (req, res, next) => {
 
     const jsonValue = JSON.stringify(frameIds);
 
-    // Upsert setting key 'frame_product_ids'
-    const existing = await settingsRepo.findByKey('frame_product_ids');
-    if (existing) {
-      await settingsRepo.update('frame_product_ids', jsonValue);
-    } else {
-      await settingsRepo.set('frame_product_ids', jsonValue, 'commerce', 'json');
-    }
+    // The settings repository exposes exactly one write method, upsert(), on
+    // both adapters. This branch called .update() and .set() -- neither exists
+    // -- so saving the frame selection always died with
+    // "settingsRepo.set is not a function". The signature is
+    // upsert(key, value, type, group); the old .set() call also had the last
+    // two arguments the wrong way round.
+    await settingsRepo.upsert('frame_product_ids', jsonValue, 'json', 'commerce');
 
     setFlash(req, 'success', 'تم حفظ منتجات الإطار بنجاح!');
     res.redirect('/admin/frame-products');

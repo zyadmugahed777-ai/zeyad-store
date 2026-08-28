@@ -57,7 +57,12 @@ class CustomerRequestService {
 
     try {
       if (type === 'product') {
-        const prod = (await repos.products.findById(isNaN(Number(id)) ? 0 : Number(id))) || (await repos.products.findByProductId(id)) || (await repos.products.findBySku(id));
+        // findById() resolves numeric id, product_id and sku in one call, so
+        // pass the raw identifier straight through. The previous chain coerced
+        // non-numeric ids to 0 and then fell back to findByProductId()/
+        // findBySku(), neither of which exists -- turning an unmatched
+        // product reference into a TypeError.
+        const prod = await repos.products.findById(id);
         if (prod) return { entityType: 'product', entityId: String(prod.id), entityData: prod };
       }
 

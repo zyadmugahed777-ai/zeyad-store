@@ -34,6 +34,48 @@ function formatPrice(amount, currency = 'SAR', exchangeRateSarToYer = 140) {
 /**
  * Format date for display (Arabic-friendly)
  */
+/**
+ * Render a date for an <input type="date"> (YYYY-MM-DD).
+ *
+ * The admin forms used to do `row.start_date.split('T')[0]` and
+ * `row.start_date.replace(' ', 'T')` directly in the template. That worked
+ * on SQLite, which hands back date columns as strings. PostgreSQL hands back
+ * a real Date object, which has neither .split nor .replace -- so opening any
+ * coupon, banner or offer that had a date set died with
+ * "coupon.start_date.split is not a function" and rendered a 500 page.
+ *
+ * Accepts a Date, an ISO string, a "YYYY-MM-DD HH:mm:ss" string, or null.
+ * Returns '' for anything unusable so the input simply renders empty.
+ *
+ * Uses local calendar fields, not toISOString(), so a date does not shift a
+ * day backwards for anyone east of UTC (Yemen is UTC+3).
+ */
+function toDateInput(value) {
+  const d = toDateOrNull(value);
+  if (!d) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * Render a date for an <input type="datetime-local"> (YYYY-MM-DDTHH:mm).
+ * Same reasoning as toDateInput above.
+ */
+function toDateTimeInput(value) {
+  const d = toDateOrNull(value);
+  if (!d) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function toDateOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+  // "2026-08-27 10:30:00" is not valid ISO-8601; normalise before parsing.
+  const d = new Date(typeof value === 'string' ? value.replace(' ', 'T') : value);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 function formatDate(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -194,6 +236,8 @@ module.exports = {
   formatPrice,
   formatDate,
   formatDateTime,
+  toDateInput,
+  toDateTimeInput,
   isValidYemeniPhone,
   normalizePhone,
   parsePagination,

@@ -68,13 +68,13 @@
             <!-- Start Date -->
             <div>
               <label class="form-label" style="font-weight: 600;">تاريخ بدء السريان</label>
-              <input type="date" name="start_date" value="<%= coupon && coupon.start_date ? coupon.start_date.split('T')[0].split(' ')[0] : '' %>" class="form-control">
+              <input type="date" name="start_date" value="<%= helpers.toDateInput(coupon && coupon.start_date) %>" class="form-control">
             </div>
 
             <!-- End Date -->
             <div>
               <label class="form-label" style="font-weight: 600;">تاريخ انتهاء الصلاحية</label>
-              <input type="date" name="end_date" value="<%= coupon && coupon.end_date ? coupon.end_date.split('T')[0].split(' ')[0] : '' %>" class="form-control">
+              <input type="date" name="end_date" value="<%= helpers.toDateInput(coupon && coupon.end_date) %>" class="form-control">
             </div>
 
             <!-- Scope -->

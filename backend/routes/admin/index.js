@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { requireAuth, loginAdmin, setFlash } = require('../../middleware/auth');
 const csrfProtection = require('../../middleware/csrf');
-const { formatPrice, formatDate, formatDateTime, parsePagination, paginationInfo, statusLabel, statusColor, paymentLabel } = require('../../utils/helpers');
+const { formatPrice, formatDate, formatDateTime, toDateInput, toDateTimeInput, parsePagination, paginationInfo, statusLabel, statusColor, paymentLabel } = require('../../utils/helpers');
 
 // The default-admin bootstrap now runs from server.js bootstrapDatabase(),
 // awaited and ordered after the reference-data seed it depends on. Calling it
@@ -26,6 +26,8 @@ router.use(async (req, res, next) => {
     formatPrice: (amount, cur = currentCurrency) => formatPrice(amount, cur, exchangeRate), 
     formatDate, 
     formatDateTime, 
+    toDateInput,
+    toDateTimeInput,
     parsePagination, 
     paginationInfo, 
     statusLabel, 

@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const { getRepositories } = require('../repositories');
+const { wantsJson } = require('./csrf');
 
 /**
  * Middleware to require admin authentication
@@ -8,6 +9,20 @@ function requireAuth(req, res, next) {
   if (req.session && req.session.admin) {
     return next();
   }
+
+  // An expired session on a fetch() call used to answer with a 302 to the HTML
+  // login page. The browser followed it and the caller's `await res.json()`
+  // died on "Unexpected token '<', \"<!DOCTYPE \"..." -- an error that hides
+  // the real cause (you are logged out). Answer JSON callers in their own
+  // language so the panel can say so plainly.
+  if (wantsJson(req)) {
+    return res.status(401).json({
+      success: false,
+      code: 'AUTH_REQUIRED',
+      message: 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى ثم أعد المحاولة.'
+    });
+  }
+
   // Store original URL for redirect after login
   req.session.returnTo = req.originalUrl;
   return res.redirect('/admin/login');

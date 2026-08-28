@@ -1,5 +1,28 @@
 const crypto = require('crypto');
 
+/**
+ * Does this request expect a JSON reply?
+ *
+ * This matters because the failure path below used to answer *every* rejected
+ * request with an HTML redirect. For the admin panel's fetch() callers that
+ * meant the browser quietly followed the redirect, handed the JS an HTML login
+ * or dashboard page, and `await res.json()` blew up with
+ *   Unexpected token '<', "<!DOCTYPE "... is not valid JSON
+ * -- an error that names neither CSRF nor the route that actually refused.
+ * The visual editor, the theme builder, the media library and the page builder
+ * all failed this way, and all four looked like "the editor just doesn't work".
+ */
+function wantsJson(req) {
+  if (req.xhr) return true;
+  if (req.is && req.is('application/json')) return true;
+  const requestedWith = req.get('x-requested-with');
+  if (requestedWith && requestedWith.toLowerCase() === 'xmlhttprequest') return true;
+  const accept = req.get('accept') || '';
+  // Treat as JSON only when JSON is preferred over HTML, so ordinary form
+  // posts (Accept: text/html,...,*/*) keep their redirect behaviour.
+  return accept.includes('application/json') && !accept.includes('text/html');
+}
+
 function csrfProtection(req, res, next) {
   if (!req.session) return next();
 
@@ -24,8 +47,17 @@ function csrfProtection(req, res, next) {
     return next();
   }
 
+  if (wantsJson(req)) {
+    return res.status(403).json({
+      success: false,
+      code: 'CSRF_TOKEN_INVALID',
+      message: 'انتهت صلاحية جلسة الأمان (CSRF). حدّث الصفحة ثم أعد المحاولة.'
+    });
+  }
+
   req.session.flash = { type: 'danger', message: 'انتهت صلاحية النموذج. الرجاء المحاولة مرة أخرى.' };
   return res.redirect(req.get('referer') || '/admin');
 }
 
 module.exports = csrfProtection;
+module.exports.wantsJson = wantsJson;

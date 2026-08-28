@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>محرر المظهر (Theme Builder) | ZFB Admin</title>
   
+  <script>
+    // Standalone head (no partials/head.ejs), so the CSRF token has to be
+    // published here or the theme save is refused before it reaches the route.
+    window.ZFB_ADMIN_CSRF = '<%= typeof csrfToken !== "undefined" ? csrfToken : "" %>';
+  </script>
+  <script src="/admin-assets/js/csrf-fetch.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = { darkMode: 'class', theme: { extend: { colors: { primary: '#c79a52', surface: '#181510', bg: '#120f0b' } } } }

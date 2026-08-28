@@ -86,7 +86,12 @@ router.post('/', (req, res) => {
         const parsed = typeof rawCtx === 'string' ? JSON.parse(rawCtx) : (rawCtx || {});
         if (parsed && typeof parsed === 'object') {
           if (parsed.productId) {
-            const prod = (await repos.products.findById(parsed.productId)) || (await repos.products.findByProductId(parsed.productId));
+            // findById() already resolves a numeric id, a product_id string
+            // and an sku. The old || fallback called findByProductId(), which
+            // exists on no adapter -- so a report naming an unknown product
+            // crashed with "findByProductId is not a function" instead of
+            // simply failing verification.
+            const prod = await repos.products.findById(parsed.productId);
             if (prod) verifiedContext.productId = prod.id, verifiedContext.productTitle = prod.title;
           }
           if (parsed.categoryId) {

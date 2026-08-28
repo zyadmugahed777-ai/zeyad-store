@@ -103,12 +103,12 @@
 
             <div class="form-group mt-4">
               <label class="form-label">تاريخ البداية (اختياري)</label>
-              <input type="datetime-local" name="start_date" class="form-control" value="<%= banner && banner.start_date ? banner.start_date.replace(' ', 'T') : '' %>" dir="ltr">
+              <input type="datetime-local" name="start_date" class="form-control" value="<%= helpers.toDateTimeInput(banner && banner.start_date) %>" dir="ltr">
             </div>
 
             <div class="form-group mt-4">
               <label class="form-label">تاريخ النهاية (اختياري)</label>
-              <input type="datetime-local" name="end_date" class="form-control" value="<%= banner && banner.end_date ? banner.end_date.replace(' ', 'T') : '' %>" dir="ltr">
+              <input type="datetime-local" name="end_date" class="form-control" value="<%= helpers.toDateTimeInput(banner && banner.end_date) %>" dir="ltr">
             </div>
 
             <div class="form-group mt-4">

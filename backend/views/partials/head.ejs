@@ -23,6 +23,9 @@
   <script src="https://cdn.tiny.cloud/1/no-api-key/tinymce/6/tinymce.min.js" referrerpolicy="origin"></script>
   
   <!-- Admin Scripts -->
+  <!-- Loaded before admin.js and without defer: it must wrap window.fetch
+       before any page script has a chance to call it. -->
+  <script src="/admin-assets/js/csrf-fetch.js"></script>
   <script src="/admin-assets/js/admin.js" defer></script>
 </head>
 <body>
