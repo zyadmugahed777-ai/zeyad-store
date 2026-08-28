@@ -84,6 +84,25 @@ router.use(csrfProtection);
 
 const { checkPermission } = require('../../middleware/rbac');
 
+// Any successful write to the tables the storefront now reads must drop the
+// cached payload, so an operator who saves a change and reloads the site sees
+// it at once rather than waiting out a TTL and assuming the save failed.
+// One hook here beats an invalidate() call sprinkled through every route --
+// and cannot be forgotten when the next write path is added.
+const { invalidate: invalidateStorefrontData } = require('../../services/storefront-data-service');
+const STOREFRONT_TABLES = /^\/(offers|categories|departments|banners|settings)(\/|$)/;
+
+router.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  if (!STOREFRONT_TABLES.test(req.path)) return next();
+
+  res.on('finish', () => {
+    // 2xx and 3xx both count: admin writes answer with a redirect on success.
+    if (res.statusCode < 400) invalidateStorefrontData();
+  });
+  next();
+});
+
 // Mount sub-routers with RBAC protection
 router.use('/', require('./dashboard'));
 router.use('/dashboard', require('./dashboard'));

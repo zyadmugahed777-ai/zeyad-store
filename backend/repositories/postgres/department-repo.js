@@ -28,9 +28,15 @@ class PostgresDepartmentRepo extends PostgresBaseRepository {
       params.push(`%${filters.search}%`, `%${filters.search}%`, `%${filters.search}%`);
     }
 
-    if (filters.status !== undefined && filters.status !== '') {
-      where += ' AND d.is_active = ?';
-      params.push(Number(filters.status));
+    // Anything that is not a clean 0/1 is ignored rather than coerced. The old
+    // Number() cast turned a stray value into NaN, which PostgreSQL rejected
+    // with 'invalid input syntax for type boolean: "NaN"' and 500'd the page.
+    if (filters.status !== undefined && filters.status !== '' && filters.status !== null) {
+      const flag = String(filters.status).trim();
+      if (flag === '0' || flag === '1' || flag === 'true' || flag === 'false') {
+        where += ' AND d.is_active = ?';
+        params.push(flag === '1' || flag === 'true' ? 1 : 0);
+      }
     }
 
     if (filters.is_active !== undefined && filters.is_active !== '') {

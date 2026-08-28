@@ -32,9 +32,14 @@ class PostgresCategoryRepo extends PostgresBaseRepository {
       params.push(filters.is_active ? 1 : 0);
     }
 
-    if (filters.status !== undefined && filters.status !== '') {
-      where += ' AND c.is_active = ?';
-      params.push(Number(filters.status));
+    // See department-repo: a non-numeric status used to become NaN and make
+    // PostgreSQL reject the whole query.
+    if (filters.status !== undefined && filters.status !== '' && filters.status !== null) {
+      const flag = String(filters.status).trim();
+      if (flag === '0' || flag === '1' || flag === 'true' || flag === 'false') {
+        where += ' AND c.is_active = ?';
+        params.push(flag === '1' || flag === 'true' ? 1 : 0);
+      }
     }
 
     if (filters.parent_id !== undefined) {
@@ -100,9 +105,14 @@ class PostgresCategoryRepo extends PostgresBaseRepository {
       params.push(filters.is_active ? 1 : 0);
     }
 
-    if (filters.status !== undefined && filters.status !== '') {
-      where += ' AND c.is_active = ?';
-      params.push(Number(filters.status));
+    // See department-repo: a non-numeric status used to become NaN and make
+    // PostgreSQL reject the whole query.
+    if (filters.status !== undefined && filters.status !== '' && filters.status !== null) {
+      const flag = String(filters.status).trim();
+      if (flag === '0' || flag === '1' || flag === 'true' || flag === 'false') {
+        where += ' AND c.is_active = ?';
+        params.push(flag === '1' || flag === 'true' ? 1 : 0);
+      }
     }
 
     if (filters.department_id !== undefined && filters.department_id !== '') {

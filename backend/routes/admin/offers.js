@@ -8,6 +8,22 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 
+/**
+ * Storefront pages, for the "show this offer on one specific page" selector.
+ * Read from the CMS registry, which is itself derived from the storefront
+ * directory -- so the list stays right as pages are added.
+ */
+async function listSitePages(repos) {
+  try {
+    return ((await repos.cms.getPages()) || [])
+      .filter((p) => p.is_active !== false)
+      .map((p) => ({ slug: p.slug, title_ar: p.title_ar || p.slug }))
+      .sort((a, b) => a.title_ar.localeCompare(b.title_ar, 'ar'));
+  } catch (_) {
+    return [];
+  }
+}
+
 function normalizeOffer(body, file) {
   const title = (body.title_ar || '').trim();
   if (!title) throw new Error('عنوان العرض مطلوب');
@@ -83,6 +99,7 @@ router.get('/create', async (req, res, next) => {
       title: 'إضافة عرض',
       active: 'offers',
       offer: null,
+      sitePages: await listSitePages(repos),
       ...opts
     });
   } catch (error) {
@@ -127,6 +144,7 @@ router.get('/:id/edit', async (req, res, next) => {
       title: 'تعديل عرض',
       active: 'offers',
       offer,
+      sitePages: await listSitePages(repos),
       ...opts
     });
   } catch (error) {

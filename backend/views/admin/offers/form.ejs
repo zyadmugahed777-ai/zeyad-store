@@ -160,6 +160,9 @@
               <input type="hidden" name="placement[]" value="category" id="input_placement_category" <%= placements.includes('category') ? '' : 'disabled' %>>
               <input type="hidden" name="placement[]" value="checkout" id="input_placement_checkout" <%= placements.includes('checkout') ? '' : 'disabled' %>>
               <input type="hidden" name="placement[]" value="popup" id="input_placement_popup" <%= placements.includes('popup') ? '' : 'disabled' %>>
+              <input type="hidden" name="placement[]" value="home_bottom" id="input_placement_home_bottom" <%= placements.includes('home_bottom') ? '' : 'disabled' %>>
+              <input type="hidden" name="placement[]" value="all_pages" id="input_placement_all_pages" <%= placements.includes('all_pages') ? '' : 'disabled' %>>
+              <input type="hidden" name="placement[]" value="all_pages_bottom" id="input_placement_all_pages_bottom" <%= placements.includes('all_pages_bottom') ? '' : 'disabled' %>>
 
               <!-- Wireframe Visualizer -->
               <div style="background: var(--bg-body); border-radius: 12px; padding: 20px; border: 1px solid var(--border-color); display: flex; gap: 20px;">
@@ -193,6 +196,12 @@
                     </div>
                   </div>
 
+                  <!-- Bottom of the home page -->
+                  <div id="zone_home_bottom" class="placement-zone <%= placements.includes('home_bottom') ? 'active' : '' %>" onclick="togglePlacement('home_bottom')" style="height: 34px; border: 2px dashed var(--border-color); border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.3s; position: relative;">
+                    <span style="font-size: 11px; font-weight: 600; color: var(--text-muted);">أسفل الصفحة الرئيسية</span>
+                    <div class="active-badge"><span class="material-symbols-rounded" style="font-size: 14px;">check_circle</span></div>
+                  </div>
+
                   <!-- Checkout Area -->
                   <div id="zone_checkout" class="placement-zone <%= placements.includes('checkout') ? 'active' : '' %>" onclick="togglePlacement('checkout')" style="height: 40px; border: 2px dashed var(--border-color); border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.3s; position: relative;">
                     <span style="font-size: 11px; font-weight: 600; color: var(--text-muted);">صفحة الدفع (Checkout)</span>
@@ -206,12 +215,49 @@
                   </div>
                 </div>
                 
-                <!-- Instructions -->
-                <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
-                  <h4 style="font-size: 14px; margin-bottom: 10px; color: var(--text-main);">انقر على المخطط للتحديد</h4>
-                  <p style="font-size: 12px; color: var(--text-muted); line-height: 1.6;">
-                    تتيح لك أداة "المحاكي البصري" تحديد أماكن ظهور العرض بدقة. يمكنك اختيار أكثر من مكان في نفس الوقت لتوسيع نطاق حملتك الإعلانية.
-                  </p>
+                <!-- Instructions & site-wide options -->
+                <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px;">
+                  <div>
+                    <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--text-main);">انقر على المخطط للتحديد</h4>
+                    <p style="font-size: 12px; color: var(--text-muted); line-height: 1.6; margin: 0;">
+                      يمكنك اختيار أكثر من مكان في نفس الوقت لتوسيع نطاق حملتك الإعلانية.
+                    </p>
+                  </div>
+
+                  <div style="border-top: 1px solid var(--border-color); padding-top: 12px;">
+                    <h4 style="font-size: 13px; margin-bottom: 8px; color: var(--text-main);">ظهور على مستوى الموقع</h4>
+
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 6px; font-size: 12px;">
+                      <input type="checkbox" id="chk_all_pages" onchange="togglePlacement('all_pages')" <%= placements.includes('all_pages') ? 'checked' : '' %> style="width: 16px; height: 16px;">
+                      <span>أعلى جميع صفحات الموقع</span>
+                    </label>
+
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px;">
+                      <input type="checkbox" id="chk_all_pages_bottom" onchange="togglePlacement('all_pages_bottom')" <%= placements.includes('all_pages_bottom') ? 'checked' : '' %> style="width: 16px; height: 16px;">
+                      <span>أسفل جميع صفحات الموقع</span>
+                    </label>
+                  </div>
+
+                  <div style="border-top: 1px solid var(--border-color); padding-top: 12px;">
+                    <h4 style="font-size: 13px; margin-bottom: 8px; color: var(--text-main);">صفحة محددة</h4>
+                    <%
+                      // The chosen page rides inside the same comma-separated
+                      // placement value as "page:<slug>", so targeting one page
+                      // needs no new column on the offers table.
+                      const pagePlacement = placements.find(p => p.indexOf('page:') === 0) || '';
+                      const chosenPage = pagePlacement ? pagePlacement.slice(5) : '';
+                    %>
+                    <select id="select_specific_page" class="form-control" style="font-size: 12px;" onchange="syncSpecificPage()">
+                      <option value="">— بدون صفحة محددة —</option>
+                      <% (typeof sitePages !== 'undefined' ? sitePages : []).forEach(p => { %>
+                        <option value="<%= p.slug %>" <%= chosenPage === p.slug ? 'selected' : '' %>><%= p.title_ar %></option>
+                      <% }) %>
+                    </select>
+                    <input type="hidden" name="placement[]" id="input_placement_page" value="<%= pagePlacement %>" <%= pagePlacement ? '' : 'disabled' %>>
+                    <small style="display: block; margin-top: 6px; font-size: 11px; color: var(--text-muted);">
+                      يظهر العرض أعلى محتوى الصفحة المختارة.
+                    </small>
+                  </div>
                 </div>
               </div>
               
@@ -225,15 +271,33 @@
 
               <script>
                 function togglePlacement(zone) {
-                  const el = document.getElementById('zone_' + zone);
                   const input = document.getElementById('input_placement_' + zone);
-                  
-                  if (el.classList.contains('active')) {
-                    el.classList.remove('active');
-                    input.disabled = true;
-                  } else {
-                    el.classList.add('active');
+                  if (!input) return;
+
+                  const nowActive = input.disabled;
+                  input.disabled = !nowActive;
+
+                  // A zone may be drawn on the wireframe, offered as a
+                  // checkbox, or both. Keep whichever exist in agreement, so a
+                  // placement can never look on in one control and off in the
+                  // other.
+                  const box = document.getElementById('zone_' + zone);
+                  if (box) box.classList.toggle('active', nowActive);
+
+                  const chk = document.getElementById('chk_' + zone);
+                  if (chk) chk.checked = nowActive;
+                }
+
+                function syncSpecificPage() {
+                  const sel = document.getElementById('select_specific_page');
+                  const input = document.getElementById('input_placement_page');
+                  if (!sel || !input) return;
+                  if (sel.value) {
+                    input.value = 'page:' + sel.value;
                     input.disabled = false;
+                  } else {
+                    input.value = '';
+                    input.disabled = true;
                   }
                 }
               </script>

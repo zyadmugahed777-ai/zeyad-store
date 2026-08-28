@@ -8,6 +8,8 @@ const fs = require('fs');
 const path = require('path');
 const cheerio = require('cheerio');
 const { cmsService } = require('../services/cms-service');
+const { getStorefrontData, offersFor } = require('../services/storefront-data-service');
+const { renderOffersSection } = require('../services/offer-render-service');
 
 function cssPropertyNameToKebab(prop) {
   return prop.replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, '$1-$2').toLowerCase();
@@ -142,6 +144,46 @@ async function visualCmsMiddleware(req, res, next) {
           }
         } catch (dbErr) {
           console.error('Visual CMS Service Error:', dbErr.message);
+        }
+
+        // -------------------------------------------------------------
+        // Storefront data injection.
+        //
+        // departments, categories, offers and banners all have admin CRUD, DB
+        // tables and public REST endpoints -- and no storefront page fetched
+        // any of them (verified: 0 of 71 HTML files reference /api/categories,
+        // /api/departments, /api/offers or /api/banners). So a category or an
+        // offer saved in the admin could never reach a customer.
+        //
+        // The data is attached here, to the page the server is already
+        // parsing, rather than by editing 71 HTML files or adding a fetch to
+        // each. No storefront file changes, and no extra request on load.
+        // -------------------------------------------------------------
+        try {
+          const data = await getStorefrontData();
+
+          $('body').append(
+            '<script id="zfb-storefront-data">window.ZFB_DATA = ' +
+            JSON.stringify(data).replace(/</g, '\u003c') +
+            ';</script>'
+          );
+
+          // Offers are the one payload that also renders itself, because
+          // nothing on the site was ever built to display them.
+          const top = renderOffersSection(offersFor(data.offers, baseSlug, 'top'), 'top');
+          const bottom = renderOffersSection(offersFor(data.offers, baseSlug, 'bottom'), 'bottom');
+
+          if (top) {
+            const main = $('main').first();
+            if (main.length) main.prepend(top); else $('body').prepend(top);
+          }
+          if (bottom) {
+            const main = $('main').first();
+            if (main.length) main.append(bottom); else $('body').append(bottom);
+          }
+        } catch (dataErr) {
+          // A data hiccup must never blank a page that would otherwise render.
+          console.error('Storefront data injection failed:', dataErr.message);
         }
 
         // Inject Editor Client Script only if accessed via Visual Editor

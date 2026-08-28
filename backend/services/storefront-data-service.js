@@ -1,0 +1,175 @@
+/**
+ * Storefront data provider.
+ *
+ * Why this exists
+ * ---------------
+ * The admin panel has full CRUD for departments, categories, offers and
+ * banners. Every one of those tables has a public REST endpoint too. And not a
+ * single storefront page fetches any of them -- checked across all 71 HTML
+ * files: /api/products appears in 7, /api/settings in 2, and
+ * /api/categories, /api/departments, /api/offers and /api/banners in exactly
+ * zero. So an operator could add a category, save it successfully, see it in
+ * the admin list, and it would never appear on the site by any path. Same for
+ * offers, which is why "the offers screen isn't practical" was accurate: no
+ * offer created there could ever reach a customer.
+ *
+ * This service loads that data once per short interval so the injection
+ * middleware can put it on the page without a per-request query.
+ *
+ * The cache is intentionally short and cleared outright on any admin write, so
+ * an operator who saves a change and reloads the site sees it immediately
+ * rather than wondering whether it worked.
+ */
+
+const { getRepositories } = require('../repositories');
+
+const TTL_MS = 30 * 1000;
+
+let cache = null;
+let cachedAt = 0;
+
+/** Trim a row down to what a public page has any business seeing. */
+function publicDepartment(d) {
+  return {
+    id: d.id,
+    slug: d.slug,
+    name: d.name_ar,
+    nameEn: d.name_en || null,
+    icon: d.icon || null,
+    image: d.image || null,
+    description: d.description_ar || null,
+    sortOrder: d.sort_order ?? 0
+  };
+}
+
+function publicCategory(c) {
+  return {
+    id: c.id,
+    slug: c.slug,
+    code: c.code || null,
+    name: c.name_ar,
+    nameEn: c.name_en || null,
+    image: c.image || null,
+    description: c.description_ar || null,
+    departmentId: c.department_id ?? null,
+    sortOrder: c.sort_order ?? 0
+  };
+}
+
+function publicOffer(o) {
+  return {
+    id: o.id,
+    title: o.title_ar,
+    titleEn: o.title_en || null,
+    description: o.description || null,
+    image: o.image || null,
+    buttonText: o.button_text || null,
+    link: o.link || null,
+    couponCode: o.coupon_code || null,
+    discountType: o.discount_type || null,
+    discountValue: o.discount_value != null ? Number(o.discount_value) : null,
+    discountAmount: o.discount_amount != null ? Number(o.discount_amount) : null,
+    minOrder: o.min_order != null ? Number(o.min_order) : null,
+    startDate: o.start_date || null,
+    endDate: o.end_date || null,
+    departmentId: o.department_id ?? null,
+    categoryId: o.category_id ?? null,
+    // Stored as a comma-separated list; an entry may be "page:about" to target
+    // one specific page. Parsed here so callers never re-implement the split.
+    placements: String(o.placement || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    sortOrder: o.sort_order ?? 0
+  };
+}
+
+function publicBanner(b) {
+  return {
+    id: b.id,
+    title: b.title,
+    subtitle: b.subtitle || null,
+    body: b.body || null,
+    image: b.image || b.desktop_image || null,
+    desktopImage: b.desktop_image || null,
+    mobileImage: b.mobile_image || null,
+    link: b.link || null,
+    buttonText: b.button_text || null,
+    position: b.position || null,
+    sortOrder: b.sort_order ?? 0
+  };
+}
+
+/** Drop the cache. Call after any admin write to these tables. */
+function invalidate() {
+  cache = null;
+  cachedAt = 0;
+}
+
+/**
+ * @returns {Promise<{departments:Array, categories:Array, offers:Array, banners:Array}>}
+ */
+async function getStorefrontData() {
+  if (cache && Date.now() - cachedAt < TTL_MS) return cache;
+
+  const repos = getRepositories();
+  const now = new Date().toISOString();
+
+  // Each source is fetched independently: one failing table must not blank the
+  // whole payload and take working sections of the site down with it.
+  const settle = async (label, fn, shape) => {
+    try {
+      return ((await fn()) || []).map(shape);
+    } catch (err) {
+      console.error(`[storefront-data] ${label} unavailable:`, err.message);
+      return [];
+    }
+  };
+
+  const [departments, categories, offers, banners] = await Promise.all([
+    settle('departments', () => repos.departments.findAll({ status: '1' }), publicDepartment),
+    settle('categories', () => repos.categories.findAll({ status: '1' }), publicCategory),
+    settle('offers', () => repos.offers.findActive(now), publicOffer),
+    settle('banners', () => repos.banners.findActive ? repos.banners.findActive() : [], publicBanner)
+  ]);
+
+  cache = { departments, categories, offers, banners };
+  cachedAt = Date.now();
+  return cache;
+}
+
+/**
+ * The offers that belong on a given page.
+ *
+ * @param {Array} offers   from getStorefrontData()
+ * @param {string} slug    page slug, e.g. 'index' or 'about'
+ * @param {'top'|'bottom'} position
+ */
+function offersFor(offers, slug, position) {
+  const isHome = slug === 'index';
+
+  return offers.filter((o) => {
+    const p = o.placements;
+    if (p.includes(`page:${slug}`)) return position === 'top';
+    if (position === 'top') {
+      if (p.includes('all_pages')) return true;
+      if (isHome && p.includes('home')) return true;
+      if (!isHome && p.includes('category')) return true;
+      if (slug === 'checkout' && p.includes('checkout')) return true;
+    } else {
+      if (p.includes('all_pages_bottom')) return true;
+      if (isHome && p.includes('home_bottom')) return true;
+    }
+    return false;
+  }).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+module.exports = {
+  getStorefrontData,
+  invalidate,
+  offersFor,
+  publicDepartment,
+  publicCategory,
+  publicOffer,
+  publicBanner
+};
