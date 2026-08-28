@@ -52,6 +52,9 @@
             <div class="form-group mt-4">
               <label class="form-label">الوصف</label>
               <textarea name="description_ar" class="form-control rich-editor" rows="4"><%= category ? category.description_ar : '' %></textarea>
+              <small class="text-muted d-block mt-1">
+                يُحفظ في قاعدة البيانات ويُرسل إلى الموقع ضمن بيانات التصنيفات، ويظهر في بطاقة التصنيف كما في المعاينة أدناه.
+              </small>
             </div>
 
           </div>
@@ -84,6 +87,8 @@
           </div>
         </div>
       </div>
+
+      <%- include('../../partials/taxonomy-preview', { kind: 'category', record: category }) %>
 
       <div class="d-flex justify-content-end gap-3 mb-5">
         <a href="/admin/categories" class="btn btn-outline">إلغاء</a>

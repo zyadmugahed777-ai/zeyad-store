@@ -42,6 +42,9 @@
             <div class="form-group mt-4">
               <label class="form-label">الوصف (عربي)</label>
               <textarea name="description_ar" class="form-control rich-editor" rows="4"><%= department ? department.description_ar : '' %></textarea>
+              <small class="text-muted d-block mt-1">
+                يُحفظ في قاعدة البيانات ويُرسل إلى الموقع ضمن بيانات الأقسام، ويظهر في بطاقة القسم كما في المعاينة أدناه.
+              </small>
             </div>
 
             <div class="form-group mt-4">
@@ -86,6 +89,8 @@
           </div>
         </div>
       </div>
+
+      <%- include('../../partials/taxonomy-preview', { kind: 'department', record: department }) %>
 
       <div class="d-flex justify-content-end gap-3 mb-5">
         <a href="/admin/departments" class="btn btn-outline">إلغاء</a>

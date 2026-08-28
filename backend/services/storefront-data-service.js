@@ -130,7 +130,15 @@ async function getStorefrontData() {
     settle('departments', () => repos.departments.findAll({ status: '1' }), publicDepartment),
     settle('categories', () => repos.categories.findAll({ status: '1' }), publicCategory),
     settle('offers', () => repos.offers.findActive(now), publicOffer),
-    settle('banners', () => repos.banners.findActive ? repos.banners.findActive() : [], publicBanner)
+    // The banner repository has no findActive(); it exposes findAll() with a
+    // status filter and findActiveByPosition() for one position at a time. The
+    // storefront payload wants every live banner regardless of position, so
+    // findAll is the right call -- and findAll returns { banners, totalItems },
+    // not an array.
+    settle('banners', async () => {
+      const res = await repos.banners.findAll({ status: 'active', limit: 100 });
+      return (res && res.banners) || [];
+    }, publicBanner)
   ]);
 
   cache = { departments, categories, offers, banners };
