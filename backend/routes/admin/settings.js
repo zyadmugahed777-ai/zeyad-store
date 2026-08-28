@@ -3,6 +3,7 @@ const { getRepositories } = require('../../repositories');
 const upload = require('../../middleware/upload');
 const { setFlash, logAction } = require('../../middleware/auth');
 const { syncFrontend } = require('../../utils/sync-frontend');
+const { DEFAULT_TEMPLATE: DEFAULT_WHATSAPP_TEMPLATE } = require('../../services/whatsapp-message-service');
 
 const fieldGroups = {
   general: ['site_name', 'default_currency', 'enabled_languages'],
@@ -13,7 +14,8 @@ const fieldGroups = {
   shipping: ['shipping_methods'],
   seo: ['seo_title', 'seo_description'],
   analytics: ['analytics_head'],
-  ai: ['ai_provider', 'ai_api_key']
+  ai: ['ai_provider', 'ai_api_key'],
+  orders: ['whatsapp_order_template']
 };
 
 function groupForKey(key) {
@@ -38,7 +40,10 @@ router.get('/', async (req, res, next) => {
       title: 'إعدادات الموقع',
       active: 'settings',
       settings,
-      fieldGroups
+      fieldGroups,
+      // Shown as the textarea placeholder so an operator can see exactly what
+      // the default message looks like before overriding it.
+      defaultWhatsappTemplate: DEFAULT_WHATSAPP_TEMPLATE
     });
   } catch (error) {
     next(error);

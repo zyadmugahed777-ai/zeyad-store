@@ -378,6 +378,55 @@ class PostgresOrderRepo extends PostgresBaseRepository {
   }
 
   /**
+   * Fetch a compact item preview (thumbnail, colour, title, quantity) for a
+   * batch of orders in a single query.
+   *
+   * The order list showed nothing but text, so an operator could not tell one
+   * order from another at a glance. Resolving the image per row would mean one
+   * query per order; this takes the whole page in one round trip and returns a
+   * Map keyed by order id.
+   *
+   * The image is resolved by joining products/product_images rather than by
+   * reading order_items.image_url, because that snapshot column is NULL on
+   * every existing row -- checkout never populated it.
+   *
+   * @param {Array<number>} orderIds
+   * @param {number} [perOrder=4] how many item previews to keep per order
+   * @returns {Map<number, Array<Object>>}
+   */
+  async findItemPreviewsForOrders(orderIds, perOrder = 4) {
+    const ids = (orderIds || []).map(Number).filter(Boolean);
+    if (ids.length === 0) return new Map();
+
+    const placeholders = ids.map(() => '?').join(', ');
+    const rows = await this.db.prepare(`
+      SELECT oi.order_id,
+             oi.product_id,
+             oi.product_title,
+             oi.quantity,
+             COALESCE(
+               NULLIF(oi.image_url, ''),
+               (SELECT image_path FROM product_images WHERE product_id = p.id ORDER BY is_primary DESC, sort_order ASC LIMIT 1)
+             ) AS image_url,
+             NULLIF(oi.selected_color, '') AS selected_color
+      FROM order_items oi
+      LEFT JOIN products p ON (oi.product_id = p.product_id OR CAST(p.id AS TEXT) = oi.product_id)
+      WHERE oi.order_id IN (${placeholders})
+      ORDER BY oi.order_id DESC, oi.id ASC
+    `).all(...ids);
+
+    const byOrder = new Map();
+    for (const row of rows) {
+      const key = Number(row.order_id);
+      if (!byOrder.has(key)) byOrder.set(key, { items: [], total: 0 });
+      const bucket = byOrder.get(key);
+      bucket.total += 1;
+      if (bucket.items.length < perOrder) bucket.items.push(row);
+    }
+    return byOrder;
+  }
+
+  /**
    * Count total admin orders matching filters
    * @param {Object} [filters={}]
    * @returns {number}

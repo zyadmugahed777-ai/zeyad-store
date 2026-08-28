@@ -126,6 +126,29 @@
             </div>
           </div>
 
+          <div class="glass-card mb-4">
+            <h2 style="font-size: 1.1rem; margin-bottom: 20px; color: var(--primary-color);">قالب رسالة واتساب للعميل</h2>
+            <div class="form-group mb-3">
+              <label class="form-label">نص الرسالة الرسمية المرسلة من صفحة الطلب</label>
+              <textarea class="form-control" name="whatsapp_order_template" rows="16" style="font-family: inherit; line-height: 1.9;" placeholder="<%= defaultWhatsappTemplate %>"><%= settings.whatsapp_order_template || '' %></textarea>
+              <small class="text-muted" style="display: block; margin-top: 8px; line-height: 1.9;">
+                اتركه فارغاً لاستخدام القالب الرسمي الافتراضي. المتغيرات المتاحة:
+                <code>{{customer_name}}</code>
+                <code>{{store_name}}</code>
+                <code>{{order_id}}</code>
+                <code>{{order_date}}</code>
+                <code>{{items}}</code>
+                <code>{{total}}</code>
+                <code>{{payment_method}}</code>
+                <code>{{delivery_line}}</code>
+                <code>{{status_label}}</code>
+                <code>{{status_message}}</code>
+                <br>
+                <strong>{{status_message}}</strong> يكتب تلقائياً جملة مناسبة لحالة الطلب (قيد المراجعة / قيد التجهيز / مع المندوب / تم التوصيل / ملغي).
+              </small>
+            </div>
+          </div>
+
           <div class="glass-card mb-4 text-center">
             <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px 0; font-size: 16px;">
               <span class="material-symbols-rounded">save</span>

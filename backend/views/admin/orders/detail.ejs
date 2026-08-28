@@ -172,11 +172,18 @@
             </div>
           <% } %>
           
-          <% if (order.whatsapp_message) { %>
+          <% if (typeof whatsappLink !== 'undefined' && whatsappLink) { %>
             <div class="mt-4">
-              <a href="https://wa.me/<%= order.phone.replace(/[^0-9]/g, '') %>?text=<%= encodeURIComponent(order.whatsapp_message) %>" target="_blank" rel="noopener noreferrer" class="btn" style="background: #25D366; color: white; width: 100%; justify-content: center; text-decoration: none;">
+              <a href="<%= whatsappLink %>" target="_blank" rel="noopener noreferrer" class="btn" style="background: #25D366; color: white; width: 100%; justify-content: center; text-decoration: none;">
                 <span class="material-symbols-rounded">chat</span> إرسال عبر واتساب
               </a>
+            </div>
+          <% } %>
+
+          <% if (order.whatsapp_message) { %>
+            <div class="mt-4 p-3" style="background: rgba(148,163,184,0.08); border-radius: 8px;">
+              <strong style="display: block; margin-bottom: 5px; font-size: 13px;" class="text-muted">رسالة العميل عند الطلب:</strong>
+              <p style="margin: 0; font-size: 13px; white-space: pre-wrap;"><%= order.whatsapp_message %></p>
             </div>
           <% } %>
         </div>

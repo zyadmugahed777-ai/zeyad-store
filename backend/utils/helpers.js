@@ -169,6 +169,53 @@ function statusColor(status) {
 /**
  * Get status label in Arabic
  */
+/**
+ * Map a colour name to a hex value for a small swatch dot.
+ *
+ * Products store colours as human names ("أزرق كحلي"), which the admin lists
+ * could only ever print as text. A swatch lets an operator see at a glance
+ * which variant an order is for. Matching is substring-based on a normalised
+ * name so compounds ("أسود مطفي") resolve to their base colour, and anything
+ * unrecognised falls back to a neutral grey rather than rendering nothing.
+ *
+ * Accepts an already-valid CSS colour (#rrggbb) and passes it straight
+ * through, so products that do store hex keep their exact colour.
+ */
+const COLOR_SWATCHES = [
+  [['أبيض', 'ابيض', 'white'], '#f8fafc'],
+  [['أسود', 'اسود', 'black'], '#1e293b'],
+  [['رمادي', 'رمادى', 'grey', 'gray'], '#9ca3af'],
+  [['فضي', 'فضى', 'سلفر', 'silver'], '#c0c5ce'],
+  [['ذهبي', 'ذهبى', 'gold'], '#d6a84f'],
+  [['بيج', 'بيچ', 'beige', 'كريمي', 'كريمى', 'cream'], '#e3d5bf'],
+  [['بني', 'بنى', 'brown', 'جوز'], '#8b5e3c'],
+  [['أزرق', 'ازرق', 'blue', 'كحلي', 'كحلى', 'navy'], '#2f4f7f'],
+  [['أخضر', 'اخضر', 'green', 'زيتي', 'زيتى'], '#3f7d58'],
+  [['أحمر', 'احمر', 'red', 'خمري', 'خمرى'], '#b3392f'],
+  [['وردي', 'وردى', 'pink', 'زهري', 'زهرى'], '#e29ab0'],
+  [['أصفر', 'اصفر', 'yellow'], '#e6c34a'],
+  [['برتقالي', 'برتقالى', 'orange'], '#d97a34'],
+  [['بنفسجي', 'بنفسجى', 'purple', 'موف'], '#7c5cbf']
+];
+
+function colorSwatch(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return '#9ca3af';
+  if (/^#[0-9a-f]{3,8}$/i.test(raw)) return raw;
+
+  // Strip Arabic diacritics and collapse alef variants so "أزرق" and "ازرق"
+  // both match the same entry.
+  const norm = raw
+    .replace(/[ً-ْٰ]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .toLowerCase();
+
+  for (const [needles, hex] of COLOR_SWATCHES) {
+    if (needles.some((n) => norm.includes(n.replace(/[أإآ]/g, 'ا').toLowerCase()))) return hex;
+  }
+  return '#9ca3af';
+}
+
 function statusLabel(status) {
   const labels = {
     'pending': 'في الانتظار',
@@ -246,5 +293,6 @@ module.exports = {
   statusColor,
   statusLabel,
   paymentLabel,
+  colorSwatch,
   visual
 };

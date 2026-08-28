@@ -38,6 +38,7 @@
           <thead>
             <tr>
               <th>رقم الطلب</th>
+              <th>المنتجات</th>
               <th>العميل</th>
               <th>الهاتف</th>
               <th>التاريخ</th>
@@ -48,11 +49,32 @@
           </thead>
           <tbody>
             <% if (orders.length === 0) { %>
-              <tr><td colspan="7" class="text-center py-5">لا يوجد طلبات.</td></tr>
+              <tr><td colspan="8" class="text-center py-5">لا يوجد طلبات.</td></tr>
             <% } %>
             <% orders.forEach(o => { %>
               <tr>
                 <td dir="ltr"><code><%= o.order_id %></code></td>
+                <td>
+                  <div style="display: flex; align-items: center; gap: 4px;">
+                    <% (o.item_previews || []).forEach(it => { %>
+                      <span title="<%= it.product_title %><%= it.selected_color ? ' — ' + it.selected_color : '' %> × <%= it.quantity %>"
+                            style="position: relative; display: inline-block; width: 34px; height: 34px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border-color); flex: none;">
+                        <img src="<%= it.image_url || '/assets/placeholder.svg' %>" alt="<%= it.product_title %>"
+                             style="width: 100%; height: 100%; object-fit: cover;"
+                             onerror="this.onerror=null;this.src='/assets/placeholder.svg';">
+                        <% if (it.selected_color) { %>
+                          <span style="position: absolute; inset-inline-end: 2px; bottom: 2px; width: 8px; height: 8px; border-radius: 50%; border: 1px solid #fff; background: <%= helpers.colorSwatch(it.selected_color) %>;"></span>
+                        <% } %>
+                      </span>
+                    <% }) %>
+                    <% if ((o.item_count || 0) > (o.item_previews || []).length) { %>
+                      <span class="text-muted" style="font-size: 12px; font-weight: 600;">+<%= o.item_count - o.item_previews.length %></span>
+                    <% } %>
+                    <% if (!(o.item_previews || []).length) { %>
+                      <span class="text-muted" style="font-size: 12px;">—</span>
+                    <% } %>
+                  </div>
+                </td>
                 <td><strong><%= o.first_name %></strong></td>
                 <td dir="ltr"><%= o.phone %></td>
                 <td>

@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const { getRepositories } = require('../../repositories');
-const { parsePagination } = require('../../utils/helpers');
+const { parsePagination, formatDate, paymentLabel } = require('../../utils/helpers');
+const whatsapp = require('../../services/whatsapp-message-service');
 const { setFlash } = require('../../middleware/auth');
 
 router.get('/', async (req, res, next) => {
@@ -13,6 +14,15 @@ router.get('/', async (req, res, next) => {
     const filters = { search, status };
     const totalItems = await orderRepo.count(filters);
     const orders = await orderRepo.findAll(filters, limit, offset);
+
+    // One batched query for the whole page, so the list can show what was
+    // actually ordered instead of a wall of identical-looking text rows.
+    const previews = await orderRepo.findItemPreviewsForOrders(orders.map(o => o.id));
+    for (const o of orders) {
+      const bucket = previews.get(Number(o.id)) || { items: [], total: 0 };
+      o.item_previews = bucket.items;
+      o.item_count = bucket.total;
+    }
 
     res.render('admin/orders/list', {
       title: 'الطلبات',
@@ -45,12 +55,31 @@ router.get('/:id', async (req, res, next) => {
     const items = await orderRepo.findItemsByOrderId(order.id);
     const payment = await orderRepo.findPaymentByOrderId(order.id);
 
+    // Compose the customer message here rather than reading the stored
+    // order.whatsapp_message column: that column is populated on only a
+    // fraction of orders (so the button silently disappeared on the rest) and
+    // what it holds is the customer's own checkout note, not a message from
+    // the company.
+    let settingsMap = {};
+    try {
+      settingsMap = (await getRepositories().settings.getAllAsMap()) || {};
+    } catch (_) { /* fall back to the built-in defaults */ }
+
+    const whatsappLink = whatsapp.buildOrderLink({
+      order,
+      items,
+      settings: settingsMap,
+      formatDate,
+      paymentLabel
+    });
+
     res.render('admin/orders/detail', {
       title: 'تفاصيل الطلب ' + order.order_id,
       active: 'orders',
       order,
       items,
-      payment
+      payment,
+      whatsappLink
     });
   } catch (error) {
     next(error);
