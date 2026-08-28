@@ -140,13 +140,36 @@
     });
 
     const activeColor = selectedColor || (product.colors && (product.colors[0]?.name || product.colors[0])) || null;
-    const activeImage = (currentMedia && currentMedia[0] && currentMedia[0].src) || product.image || product.main_image || '/assets/placeholder.svg';
+
+    // The photo that goes into the order is the one for the colour the
+    // customer actually picked -- not the product's default image -- so the
+    // order shows what they chose. Falls back to the gallery's current frame
+    // when the colour has no photo of its own.
+    const colorImage = (function () {
+      const map = product && product.colorImages;
+      if (!map || !activeColor) return null;
+      const hit = map[activeColor];
+      return Array.isArray(hit) ? hit[0] : hit || null;
+    })();
+    const activeImage = colorImage
+      || (currentMedia && currentMedia[0] && currentMedia[0].src)
+      || product.image || product.main_image || '/assets/placeholder.svg';
+
+    // A size sets the price outright. activePrice is written whenever a size
+    // chip is clicked; with no sizes it is undefined and the base price stands.
+    const activePrice = Number.isFinite(Number(product.activePrice))
+      ? Number(product.activePrice)
+      : Number(product.price);
 
     const itemPayload = {
       ...product,
+      price: activePrice,
       selected_color: activeColor,
       selectedColor: activeColor,
       color: activeColor,
+      selected_size: selectedSize || null,
+      selectedSize: selectedSize || null,
+      selected_size_price: selectedSize ? activePrice : null,
       image: activeImage,
       image_url: activeImage
     };
@@ -400,6 +423,37 @@
   }
 
   function renderOptions(product) {
+    /**
+     * Swap the gallery to the photo tagged with this colour. A colour with no
+     * photo of its own leaves the gallery alone rather than blanking it.
+     */
+    function showColorImage(prod, colorName) {
+      const map = prod && prod.colorImages;
+      if (!map || !colorName) return;
+      const list = map[colorName];
+      const src = Array.isArray(list) ? list[0] : list;
+      if (!src) return;
+      const stage = qs("product-gallery-stage");
+      const img = stage && stage.querySelector("img");
+      if (img) img.src = src;
+      const main = qs("product-main-image");
+      if (main && main.tagName === "IMG") main.src = src;
+    }
+
+    /**
+     * Each size carries its full price, so choosing one sets the price
+     * outright. An empty price means the size does not alter it.
+     */
+    function applySizePrice(prod, rawPrice) {
+      const price = Number(rawPrice);
+      if (!rawPrice || !Number.isFinite(price)) return;
+      prod.activePrice = price;
+      const cur = qs("product-current-price");
+      if (cur) cur.textContent = formatPrice(price);
+      const sticky = qs("sticky-price");
+      if (sticky) sticky.textContent = formatPrice(price);
+    }
+
     const colorsGroup = qs("product-colors-group");
     const colorsWrap = qs("product-colors");
     const selectedColorName = qs("selected-color-name");
@@ -408,7 +462,13 @@
     const selectedSizeName = qs("selected-size-name");
 
     const colors = normalizeProductColors(product.colors);
-    const sizes = Array.isArray(product.sizes) ? product.sizes.filter(Boolean) : [];
+    // Sizes now arrive as { label, price } so each one can carry its own
+    // price. Plain strings are still accepted, in which case the size does not
+    // change the price -- that was the old shape and some data may still use it.
+    const sizes = (Array.isArray(product.sizes) ? product.sizes : [])
+      .filter(Boolean)
+      .map((s) => (typeof s === "string" ? { label: s, price: null } : { label: s.label, price: s.price }))
+      .filter((s) => s.label);
 
     if (colorsGroup && colorsWrap) {
       if (colors.length) {
@@ -434,8 +494,12 @@
             if (selectedColorName) selectedColorName.textContent = selectedColor;
             colorsWrap.querySelectorAll(".product-color-swatch").forEach((item) => item.classList.remove("is-active"));
             btn.classList.add("is-active");
+            showColorImage(product, selectedColor);
           });
         });
+
+        // Show the first colour's own photo straight away, if it has one.
+        showColorImage(product, selectedColor);
       } else {
         colorsGroup.hidden = true;
       }
@@ -443,13 +507,13 @@
 
     if (sizesGroup && sizesWrap) {
       if (sizes.length) {
-        selectedSize = sizes[0];
+        selectedSize = sizes[0].label;
         sizesGroup.hidden = false;
         if (selectedSizeName) selectedSizeName.textContent = selectedSize;
         sizesWrap.innerHTML = sizes
           .map(
             (size, index) => `
-              <button class="product-size-chip ${index === 0 ? "is-active" : ""}" type="button" data-size-name="${size}">${size}</button>
+              <button class="product-size-chip ${index === 0 ? "is-active" : ""}" type="button" data-size-name="${size.label}" data-size-price="${size.price == null ? "" : size.price}">${size.label}${size.price != null ? ` — ${formatPrice(size.price)}` : ""}</button>
             `
           )
           .join("");
@@ -460,8 +524,13 @@
             if (selectedSizeName) selectedSizeName.textContent = selectedSize;
             sizesWrap.querySelectorAll(".product-size-chip").forEach((item) => item.classList.remove("is-active"));
             btn.classList.add("is-active");
+            applySizePrice(product, btn.dataset.sizePrice);
           });
         });
+
+        // The first size is selected on load, so the page must open showing
+        // that size's price rather than the product's base price.
+        applySizePrice(product, sizes[0].price == null ? "" : sizes[0].price);
       } else {
         sizesGroup.hidden = true;
       }

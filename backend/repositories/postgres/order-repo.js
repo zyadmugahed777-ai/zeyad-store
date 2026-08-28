@@ -84,8 +84,9 @@ class PostgresOrderRepo extends PostgresBaseRepository {
   async createOrderItem(itemData) {
     const stmt = this.db.prepare(`
       INSERT INTO order_items (
-        order_id, product_id, product_title, quantity, price, total, selected_color, image_url
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        order_id, product_id, product_title, quantity, price, total, selected_color, image_url,
+        selected_size, selected_size_price
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const res = await stmt.run(
@@ -96,7 +97,12 @@ class PostgresOrderRepo extends PostgresBaseRepository {
       itemData.price !== undefined ? Number(itemData.price) : 0,
       itemData.total !== undefined ? Number(itemData.total) : 0,
       itemData.selected_color || null,
-      itemData.image_url || null
+      itemData.image_url || null,
+      // The size the customer picked, and the price it carried at that moment.
+      // Prices change; an order has to keep what was actually agreed.
+      itemData.selected_size || null,
+      itemData.selected_size_price !== undefined && itemData.selected_size_price !== null
+        ? Number(itemData.selected_size_price) : null
     );
 
     return res.lastInsertRowid;
@@ -110,8 +116,9 @@ class PostgresOrderRepo extends PostgresBaseRepository {
   async createOrderItems(orderDbId, items) {
     const stmt = this.db.prepare(`
       INSERT INTO order_items (
-        order_id, product_id, product_title, quantity, price, total, selected_color, image_url
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        order_id, product_id, product_title, quantity, price, total, selected_color, image_url,
+        selected_size, selected_size_price
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     for (const oi of items) {
@@ -123,7 +130,10 @@ class PostgresOrderRepo extends PostgresBaseRepository {
         oi.unit_price !== undefined ? Number(oi.unit_price) : (oi.price !== undefined ? Number(oi.price) : 0),
         oi.subtotal !== undefined ? Number(oi.subtotal) : (oi.total !== undefined ? Number(oi.total) : 0),
         oi.selected_color || null,
-        oi.image_url || null
+        oi.image_url || null,
+        oi.selected_size || oi.selectedSize || null,
+        oi.selected_size_price !== undefined && oi.selected_size_price !== null
+          ? Number(oi.selected_size_price) : null
       );
     }
   }

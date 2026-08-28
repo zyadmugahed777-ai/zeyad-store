@@ -93,6 +93,8 @@ const COLOR_HEX_MAP = {
   'بنفسجي': '#7B1FA2'
 };
 
+const variants = require('../../services/product-variant-service');
+
 function formatColors(rawColors) {
   let colorList = [];
   if (typeof rawColors === 'string') {
@@ -170,6 +172,7 @@ router.get(['/new', '/create'], async (req, res, next) => {
       specs: [],
       faq: [],
       colors: [],
+      sizes: [],
       csrfToken: (req.session && req.session.csrfToken) || res.locals.csrfToken || ''
     });
   } catch (error) {
@@ -304,6 +307,7 @@ router.get('/:id/edit', async (req, res, next) => {
     const specs = await productRepo.findSpecs(product.id);
     const faq = await productRepo.findFaqs(product.id);
     const colors = await productRepo.findColors(product.id);
+    const sizes = await variants.findSizes(productRepo.db, product.id);
     const categories = await categoryRepo.findAll();
     const departments = await departmentRepo.listSimple();
 
@@ -315,6 +319,7 @@ router.get('/:id/edit', async (req, res, next) => {
       specs,
       faq,
       colors,
+      sizes,
       categories,
       departments,
       csrfToken: (req.session && req.session.csrfToken) || res.locals.csrfToken || ''
@@ -473,6 +478,14 @@ router.post('/:id/edit', productUploadHandler, async (req, res) => {
     if (remainingImages.length > 0 && !remainingImages.some(img => img.is_primary === true || img.is_primary === 1)) {
       await productRepo.setPrimaryImage(productId, remainingImages[0].id);
     }
+
+    // 7. Sizes and per-image colour tags.
+    // Both are replace-wholesale: what the form submitted is what the product
+    // has afterwards, so removing a size row in the UI removes it here too. A
+    // product with no size rows keeps a single price and shows no size picker,
+    // which is the behaviour asked for.
+    await variants.saveSizes(productRepo.db, productId, variants.parseSizes(req.body));
+    await variants.saveImageColors(productRepo.db, productId, variants.parseImageColors(req.body));
 
     // Invalidate API search cache immediately
     try { invalidateProductCache(); } catch (_) {}

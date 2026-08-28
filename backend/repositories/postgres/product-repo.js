@@ -97,7 +97,7 @@ class PostgresProductRepo extends PostgresBaseRepository {
    */
   async findImages(productId) {
     return await this.db.prepare(
-      'SELECT id, image_path, is_primary, sort_order FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC, id ASC'
+      'SELECT id, image_path, is_primary, sort_order, color_name FROM product_images WHERE product_id = ? ORDER BY is_primary DESC, sort_order ASC, id ASC'
     ).all(productId);
   }
 
@@ -748,7 +748,8 @@ class PostgresProductRepo extends PostgresBaseRepository {
     `).all()) || [];
     if (products.length === 0) return [];
 
-    const allImages = (await this.db.prepare('SELECT id, product_id, image_path, is_primary, sort_order FROM product_images ORDER BY is_primary DESC, sort_order ASC, id ASC').all()) || [];
+    const allImages = (await this.db.prepare('SELECT id, product_id, image_path, is_primary, sort_order, color_name FROM product_images ORDER BY is_primary DESC, sort_order ASC, id ASC').all()) || [];
+    const allSizes = (await this.db.prepare('SELECT product_id, label, price FROM product_sizes WHERE is_active = TRUE ORDER BY sort_order ASC, id ASC').all()) || [];
     const allSpecs = (await this.db.prepare('SELECT product_id, label, value FROM product_specs ORDER BY sort_order ASC').all()) || [];
     const allFaqs = (await this.db.prepare('SELECT product_id, question as q, answer as a FROM product_faq ORDER BY sort_order ASC').all()) || [];
     const allColors = (await this.db.prepare('SELECT product_id, name, hex FROM product_colors').all()) || [];
@@ -777,12 +778,21 @@ class PostgresProductRepo extends PostgresBaseRepository {
       colorMap.get(c.product_id).push(c);
     }
 
+    const sizeMap = new Map();
+    for (const s of allSizes) {
+      if (!sizeMap.has(s.product_id)) sizeMap.set(s.product_id, []);
+      sizeMap.get(s.product_id).push({ label: s.label, price: Number(s.price) });
+    }
+
     return products.map(p => ({
       ...p,
       images: imageMap.get(p.id) || [],
       specs: specMap.get(p.id) || [],
       faq: faqMap.get(p.id) || [],
-      colors: colorMap.get(p.id) || []
+      colors: colorMap.get(p.id) || [],
+      // Empty for every product that has none, which is all of them until an
+      // operator adds sizes. The storefront shows no size picker in that case.
+      sizes: sizeMap.get(p.id) || []
     }));
   }
 

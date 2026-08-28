@@ -124,6 +124,21 @@
                         </button>
                       </div>
 
+                      <!-- Which colour is this photo of?
+                           Leaving it blank keeps the image a general product
+                           photo, which is what every existing image is. -->
+                      <select name="image_color_<%= img.id %>" class="image-color-select"
+                              title="لون هذه الصورة"
+                              style="position:absolute; top:6px; left:6px; z-index:3; max-width:104px;
+                                     font-size:11px; padding:3px 6px; border-radius:6px;
+                                     background:rgba(0,0,0,.72); color:#fff; backdrop-filter:blur(4px);
+                                     border:1px solid rgba(255,255,255,.25);">
+                        <option value="">بلا لون</option>
+                        <% (colors || []).forEach(function (c) { %>
+                          <option value="<%= c.name %>" <%= (img.color_name === c.name) ? 'selected' : '' %>><%= c.name %></option>
+                        <% }) %>
+                      </select>
+
                       <!-- Hidden checkbox for standard form submit -->
                       <input type="checkbox" id="del_img_<%= img.id %>" name="delete_images[]" value="<%= img.id %>" style="display: none;">
 
@@ -375,6 +390,46 @@
 
             <!-- Selected Colors Tags Display -->
             <div id="selected_colors_badges" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+
+            <p class="text-muted" style="font-size:11px; margin:10px 0 0;">
+              بعد حفظ الألوان يمكنك تحديد لون كل صورة من القائمة أعلى الصورة في قسم «الصور والوسائط»،
+              فيرى الزبون صورة اللون الذي يختاره.
+            </p>
+          </div>
+
+          <!-- Sizes, each with its own price -->
+          <div class="glass-card mb-4">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+              <h2 style="font-size:1.1rem; margin:0; color:var(--primary-color); display:flex; align-items:center; gap:8px;">
+                <span class="material-symbols-rounded" style="color:var(--primary-gold,#c79a52);">straighten</span>
+                الأحجام وأسعارها (اختياري)
+              </h2>
+              <span class="badge" style="background:rgba(199,154,82,.15); color:var(--primary-gold,#c79a52); font-size:11px; padding:4px 8px; border-radius:6px;">
+                يختار الزبون الحجم فيتغير السعر
+              </span>
+            </div>
+
+            <p class="text-muted" style="font-size:12px; margin-top:0;">
+              اترك هذا القسم فارغاً إذا كان المنتج بسعر واحد — لن يظهر للزبون أي اختيار حجم.
+              أضف حجماً وسعره الكامل (لا فرق السعر) مثل: <strong>6 كيلو → 1200</strong> و<strong>7 كيلو → 1450</strong>.
+            </p>
+
+            <div id="sizes_rows">
+              <% (sizes || []).forEach(function (s) { %>
+                <div class="size-row" style="display:grid; grid-template-columns:1fr 150px 40px; gap:8px; margin-bottom:8px;">
+                  <input type="text" name="size_label[]" class="form-control" value="<%= s.label %>" placeholder="اسم الحجم، مثل: 7 كيلو">
+                  <input type="number" name="size_price[]" class="form-control" value="<%= s.price %>" min="0" step="0.01" placeholder="السعر" dir="ltr">
+                  <button type="button" class="btn btn-outline" onclick="removeSizeRow(this)" title="حذف هذا الحجم" style="padding:6px;">
+                    <span class="material-symbols-rounded" style="font-size:18px;">delete</span>
+                  </button>
+                </div>
+              <% }) %>
+            </div>
+
+            <button type="button" class="btn btn-outline" onclick="addSizeRow()" style="margin-top:6px;">
+              <span class="material-symbols-rounded" style="font-size:18px;">add</span>
+              إضافة حجم
+            </button>
           </div>
 
         </div>
@@ -855,6 +910,28 @@ function renderColorBadges() {
       <button type="button" onclick="removeColorTag('${name.replace(/'/g, "\\'")}')" style="background:none; border:none; color: inherit; cursor:pointer; padding:0; line-height:1; font-weight:bold; font-size: 14px;">×</button>
     </span>
   `).join('');
+}
+
+function addSizeRow(label, price) {
+  const box = document.getElementById('sizes_rows');
+  if (!box) return;
+  const row = document.createElement('div');
+  row.className = 'size-row';
+  row.style.cssText = 'display:grid; grid-template-columns:1fr 150px 40px; gap:8px; margin-bottom:8px;';
+  row.innerHTML =
+    '<input type="text" name="size_label[]" class="form-control" placeholder="اسم الحجم، مثل: 7 كيلو">' +
+    '<input type="number" name="size_price[]" class="form-control" min="0" step="0.01" placeholder="السعر" dir="ltr">' +
+    '<button type="button" class="btn btn-outline" onclick="removeSizeRow(this)" title="حذف هذا الحجم" style="padding:6px;">' +
+      '<span class="material-symbols-rounded" style="font-size:18px;">delete</span></button>';
+  box.appendChild(row);
+  if (label) row.querySelector('input[name="size_label[]"]').value = label;
+  if (price != null) row.querySelector('input[name="size_price[]"]').value = price;
+  row.querySelector('input').focus();
+}
+
+function removeSizeRow(btn) {
+  const row = btn.closest('.size-row');
+  if (row) row.remove();
 }
 
 function toggleColorPreset(colorName) {

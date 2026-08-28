@@ -72,8 +72,23 @@ async function syncFrontend() {
         main_image: galleryList[0],
         gallery: galleryList,
         video: p.video || '',
+        // Only what the operator actually entered. A product with no colours
+        // and no sizes emits empty arrays, and the product page then shows
+        // neither picker -- no invented defaults.
         colors: colors.map(c => ({ name: c.name, hex: c.hex })),
-        sizes: [],
+        // Which photo belongs to which colour: { "أزرق": ["/uploads/..."] }.
+        // Choosing a colour on the product page swaps to its photo; a colour
+        // with no photo of its own simply does not swap.
+        colorImages: (p.images || []).reduce((acc, img) => {
+          const key = (img.color_name || '').trim();
+          if (!key) return acc;
+          (acc[key] = acc[key] || []).push(img.image_path);
+          return acc;
+        }, {}),
+        // Each size carries its full price, not a delta, so picking one sets
+        // the price outright. Was hardcoded to [] here, so a size entered in
+        // the admin could never have reached the storefront.
+        sizes: (p.sizes || []).map(sz => ({ label: sz.label, price: Number(sz.price) })),
         isNew: p.is_new === true || p.is_new === 1,
         isBestSeller: p.is_best_seller === true || p.is_best_seller === 1,
         description: p.description || '',
