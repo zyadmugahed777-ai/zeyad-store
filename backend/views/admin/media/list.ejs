@@ -7,6 +7,27 @@
       <h1 class="page-title"><%= title %></h1>
     </div>
 
+    <!-- The operator asked outright what this screen is for. It never said.
+         Stating it plainly is cheaper than leaving them to guess, and the
+         honest answer includes what it does NOT do: product, department,
+         banner and offer images are uploaded from their own forms and never
+         pass through here. -->
+    <div class="glass-card mb-4" style="border-right: 3px solid var(--primary-gold, #c79a52);">
+      <h3 style="margin: 0 0 8px; font-size: 1rem; color: var(--primary-gold, #c79a52);">
+        ما هذه الصفحة؟
+      </h3>
+      <p style="margin: 0 0 10px; font-size: 13px; line-height: 1.9;">
+        مخزن مشترك للصور والملفات. ترفع الصورة هنا مرة واحدة فتحصل على رابط ثابت
+        تستطيع لصقه في أي مكان يطلب رابط صورة — في محرر المظهر، أو منشئ الصفحات،
+        أو داخل وصف منتج.
+      </p>
+      <p class="text-muted" style="margin: 0; font-size: 12px; line-height: 1.9;">
+        <strong>وما لا تفعله:</strong> صور المنتجات والأقسام والبنرات والعروض تُرفع
+        من نماذجها هي مباشرة ولا تمر من هنا. فلا حاجة لرفع صورة منتج في هذه الصفحة —
+        ارفعها من صفحة تعديل المنتج نفسها.
+      </p>
+    </div>
+
     <!-- Upload Zone -->
     <div class="glass-card mb-4 text-center" id="mediaDropzone" style="border: 2px dashed var(--border-color); padding: 40px; cursor: pointer; transition: all 0.3s ease;">
       <form id="mediaUploadForm" action="/admin/media/upload-ajax" method="POST" enctype="multipart/form-data">
