@@ -120,22 +120,37 @@ function renderCard(p) {
  * @param {CheerioAPI} $        the loaded page
  * @param {string} slug         page slug, e.g. 'appliances-catalog'
  * @param {Array} allProducts   the storefront product list
+ * @param {string} [categorySlug] filter to one category, from ?category=
  * @returns {{rendered:number, department:string}|null} null when the page has no catalog
  */
-function injectCatalog($, slug, allProducts) {
+function injectCatalog($, slug, allProducts, categorySlug) {
   const spec = PAGE_MAP[slug];
   if (!spec) return null;
 
   const grid = $(spec.grid).first();
   if (!grid.length) return null;
 
-  const products = (allProducts || []).filter(
+  const inDepartment = (allProducts || []).filter(
     (p) => p.departmentSlug && p.departmentSlug === spec.department
   );
 
-  // An empty result must never blank a page that currently shows something.
-  // Leaving the existing markup in place is the safer failure.
-  if (products.length === 0) return null;
+  // Filtering happens on the server so a category link works with no
+  // JavaScript at all -- which matters when most visits are on a phone.
+  const products = categorySlug
+    ? inDepartment.filter((p) => p.categorySlug === categorySlug)
+    : inDepartment;
+
+  // With no filter, an empty result must never blank a page that currently
+  // shows something -- leaving the existing markup is the safer failure. With
+  // a filter the operator explicitly asked for one category, so an honest
+  // "nothing here" beats silently showing the whole department.
+  if (products.length === 0 && !categorySlug) return null;
+
+  if (products.length === 0) {
+    grid.empty();
+    grid.append(`<p style="grid-column:1/-1; padding:32px 8px; text-align:center; color:var(--text-muted,#756b5f);">لا توجد منتجات في هذه الفئة بعد.</p>`);
+    return { rendered: 0, department: spec.department };
+  }
 
   grid.empty();
   grid.append(products.map(renderCard).join(''));

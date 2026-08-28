@@ -11,6 +11,7 @@ const { cmsService } = require('../services/cms-service');
 const { getStorefrontData, offersFor } = require('../services/storefront-data-service');
 const { renderOffersSection } = require('../services/offer-render-service');
 const { injectCatalog } = require('../services/catalog-render-service');
+const { injectCategoryStrip } = require('../services/category-strip-service');
 
 function cssPropertyNameToKebab(prop) {
   return prop.replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, '$1-$2').toLowerCase();
@@ -173,7 +174,28 @@ async function visualCmsMiddleware(req, res, next) {
           // product added in the admin could never appear on one. Rebuild the
           // page's main catalog grid from the database instead, using the same
           // card markup the page already used.
-          injectCatalog($, baseSlug, data.products);
+          const activeCategory = String(req.query.category || '').trim();
+          injectCatalog($, baseSlug, data.products, activeCategory);
+
+          // The category tiles were hardcoded per page and had drifted from the
+          // database completely -- naming categories that do not exist, linking
+          // to offers.html instead of filtering, and using slugs that match
+          // nothing the admin stores. Rebuild them from the department's real
+          // categories, counting only products actually in each.
+          const spec = require('../services/catalog-render-service').PAGE_MAP[baseSlug];
+          if (spec) {
+            const deptCategories = (data.categories || [])
+              .filter((c) => {
+                const dept = (data.departments || []).find((d) => d.id === c.departmentId);
+                return dept && dept.slug === spec.department;
+              })
+              .map((c) => ({
+                ...c,
+                productCount: (data.products || []).filter((p) => p.categorySlug === c.slug).length
+              }))
+              .sort((a, b) => b.productCount - a.productCount || a.sortOrder - b.sortOrder);
+            injectCategoryStrip($, baseSlug, deptCategories, activeCategory);
+          }
 
           // Offers are the one payload that also renders itself, because
           // nothing on the site was ever built to display them.
