@@ -50,6 +50,13 @@
 
   /* Invisible hit-area extension. Centred on the control, so it grows evenly
      and never shifts what the eye sees. */
+  /* !important is load-bearing here, not decoration. Several of these ship
+     style="position:static" inline in the static pages, and an inline
+     declaration wins. Without it the button is not a positioned ancestor, the
+     hit-area pseudo-element below resolves its 100% against the CARD instead,
+     and the result was a compare button whose effective tap area measured
+     278x507 -- the entire card, sitting on top of the product link and
+     swallowing taps meant for it. Measured, then fixed. */
   .wish,
   .btn-compare,
   .zfb-mobile-icon-btn,
@@ -58,7 +65,7 @@
   .drawer-acc-btn,
   .product-mini-card-add,
   .btn-card-action {
-    position: relative;
+    position: relative !important;
   }
 
   .wish::after,
@@ -471,6 +478,77 @@
   }
 }
 
+/* --- Keeping the photo the largest thing in the card ---------------------
+   Measured at 320px: the card was 551px tall, of which the photo took 278 and
+   the text block 271 -- 51% against 49%, which is not a photo leading a card,
+   it is a tie.
+
+   The text block breaks down as title 34, rating 27, description 21 plus a
+   12px margin, price 18, and the availability row 115. That last one is the
+   whole problem: availability plus three buttons cannot fit one line at 320px
+   now that each button is a proper 44px target, so the row wraps twice.
+
+   Rearranging it costs nothing and removes no control: availability and the
+   two icon buttons share a line, and the add-to-cart button -- the one that
+   matters -- takes the full width beneath them, which is easier to hit than a
+   third of a row anyway.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 768px) {
+  .product-card .stock {
+    display: grid !important;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 8px !important;
+    margin-top: auto;
+  }
+
+  /* Availability keeps the first line to itself. */
+  .product-card .stock > span:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  /* The buttons live in a wrapper div, so the wrapper is the grid item -- the
+     add-to-cart button inside it cannot be placed on the grid directly. Give
+     the wrapper the full second row and let the button grow inside it. */
+  .product-card .stock > div {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+
+  /* Compare and wishlist stay the size they were drawn; the buying action
+     takes everything left over. On a phone the primary action should be the
+     widest thing on the row, not a third of it. */
+  .product-card .stock .btn-add-cart-mini {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .product-card .stock .btn-compare,
+  .product-card .stock .wish {
+    flex: 0 0 auto;
+  }
+
+  /* Trim the space that was padding the text block out without earning it. */
+  .product-card .product-desc {
+    margin-bottom: 4px !important;
+  }
+
+  .product-card .premium-rating {
+    line-height: 1.3;
+  }
+
+  .product-card h3 {
+    line-height: 1.35;
+    margin-bottom: 2px;
+  }
+}
+
 /* --- Product detail: the image leads ------------------------------------- */
 #product-gallery-stage,
 .product-gallery-stage {
@@ -641,6 +719,43 @@
   .bedrooms-scroll-row > * {
     scroll-snap-align: start;
     flex: 0 0 auto;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+   4c. The one real text overlap on the site
+   --------------------------------------------------------------------------
+   Found by comparing the bounding box of every text-bearing element against
+   every other on eight pages at 320, 360, 390 and 412. Exactly one collision
+   survived once floating layers and container elements were excluded from the
+   comparison, and it reproduced at every width from 360 up:
+
+     checkout, the map field's label
+     "تحديد الموقع عبر الخريطة (اختياري لدقة التوصيل)"
+     overlapping "(ابحث عن منطقتك أو حرّك الدبوس)" by 252x18px
+
+   The label is a flex row with justify-content: space-between holding a title
+   on one side and a hint on the other. There is not enough width on a phone
+   for both, and the hint wraps to two lines on top of the title.
+
+   Stacking them is the fix: the hint belongs under its label anyway, and
+   reading order stays exactly the same. The inline style on the element sets
+   display and align-items, so !important is required to reach it.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 768px) {
+  .checkout-section .form-label,
+  .form-group > .form-label {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 2px !important;
+  }
+
+  /* The hint reads as secondary without needing a colour change. */
+  .form-label > small {
+    display: block;
+    line-height: 1.6;
   }
 }
 

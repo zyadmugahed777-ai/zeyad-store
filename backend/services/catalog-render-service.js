@@ -78,6 +78,13 @@ function money(n) {
  * data-category-code keeps the legacy code alongside it for any older script
  * still keying off that.
  *
+ * None of the controls carry position:static inline any more either. That
+ * declaration outranked the stylesheet, so the buttons were not positioned
+ * ancestors -- and the invisible hit-area pseudo-element that gives them a
+ * 44px touch target resolved its 100% against the CARD instead. Measured: the
+ * compare button's effective tap area was 278x507, the whole card, sitting
+ * over the product link and intercepting taps meant for it.
+ *
  * The photo carries no inline sizing. It used to ship
  * style="...object-fit:cover..." on every card, and an inline declaration beats
  * any stylesheet rule without !important -- so the shop was cropping 47% off
@@ -108,12 +115,12 @@ function renderCard(p) {
     <div class="price">
       <strong>${price} ر.س</strong>
       ${old ? `<del>${old}</del>` : ''}
-      ${discount > 0 ? `<span class="discount-tag tag-gold" style="position:static; display:inline-block; margin-right:8px;">${discount}%</span>` : ''}
+      ${discount > 0 ? `<span class="discount-tag tag-gold" style="display:inline-block; margin-right:8px;">${discount}%</span>` : ''}
     </div>
     <div class="stock" style="margin-top:auto;">
       <span>${inStock ? 'متوفر' : 'غير متوفر'}</span>
-      <div style="display:flex; gap:8px;"><button type="button" class="btn-compare" aria-label="المقارنة" style="position:static; margin-left: 8px; background:none; border:none; cursor:pointer;" onclick="window.ZFB &amp;&amp; window.ZFB.Compare &amp;&amp; window.ZFB.Compare.toggle(window.productFromElement ? window.productFromElement(this) : {id: this.closest('[data-product-id]').getAttribute('data-product-id')})"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 21h5v-5M21 3l-7 7M3 21l7-7"></path></svg></button>
-        <button type="button" class="wish" aria-label="المفضلة" style="position:static;"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"></path></svg></button>
+      <div style="display:flex; gap:8px;"><button type="button" class="btn-compare" aria-label="المقارنة" style="margin-left: 8px; background:none; border:none; cursor:pointer;" onclick="window.ZFB &amp;&amp; window.ZFB.Compare &amp;&amp; window.ZFB.Compare.toggle(window.productFromElement ? window.productFromElement(this) : {id: this.closest('[data-product-id]').getAttribute('data-product-id')})"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 21h5v-5M21 3l-7 7M3 21l7-7"></path></svg></button>
+        <button type="button" class="wish" aria-label="المفضلة"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"></path></svg></button>
         <button type="button" class="btn-primary btn-add-cart-mini" onclick="addToCart(this, event)">إضافة للسلة</button>
       </div>
     </div>
