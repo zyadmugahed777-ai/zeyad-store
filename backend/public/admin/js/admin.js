@@ -24,11 +24,24 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof tinymce !== 'undefined') {
     tinymce.init({
       selector: '.rich-editor',
+      // Everything below is loaded from our own origin.
+      base_url: '/vendor/tinymce',
+      suffix: '.min',
+      // Required by TinyMCE 7 for self-hosted use under its GPL licence.
+      // Without it the editor renders a licence warning over the toolbar.
+      license_key: 'gpl',
+      promotion: false,
+      branding: false,
       directionality: 'rtl',
-      language: 'ar',
       height: 400,
-      plugins: 'advlist autolink lists link image charmap preview anchor pagebreak searchreplace wordcount visualblocks visualchars code fullscreen insertdatetime media nonbreaking save table directionality emoticons template',
-      toolbar: 'undo redo | formatselect | bold italic underline strikethrough | alignleft aligncenter alignright alignjustify | outdent indent | numlist bullist | link image media | rtl ltr | fullscreen code',
+      // 'template' was removed in TinyMCE 7 (it became a paid plugin), and
+      // requesting a plugin that does not exist aborts the whole init, taking
+      // every other plugin down with it. The remaining names were checked
+      // against node_modules/tinymce/plugins one by one.
+      plugins: 'advlist autolink lists link image charmap preview anchor pagebreak searchreplace wordcount visualblocks visualchars code fullscreen insertdatetime media nonbreaking save table directionality emoticons',
+      // 'formatselect' is the TinyMCE 4/5 name for this control; v6 renamed it
+      // to 'blocks' and v7 no longer resolves the old name at all.
+      toolbar: 'undo redo | blocks | bold italic underline strikethrough | alignleft aligncenter alignright alignjustify | outdent indent | numlist bullist | link image media | ltr rtl | fullscreen code',
       skin: document.documentElement.getAttribute('data-theme') === 'dark' ? 'oxide-dark' : 'oxide',
       content_css: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default',
       setup: function (editor) {

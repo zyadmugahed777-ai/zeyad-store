@@ -91,7 +91,8 @@ app.use(helmet({
       scriptSrc: [
         "'self'", "'unsafe-inline'",
         'https://cdn.jsdelivr.net', 'https://unpkg.com',
-        'https://cdnjs.cloudflare.com', 'https://cdn.tiny.cloud', 'https://cdn.tailwindcss.com'
+        // cdn.tiny.cloud is gone: TinyMCE is served from /vendor/tinymce now.
+        'https://cdnjs.cloudflare.com', 'https://cdn.tailwindcss.com'
       ],
       styleSrc: [
         "'self'", "'unsafe-inline'",
@@ -175,6 +176,17 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, '..'), { extensions: ['html'] }));
 
 app.use('/admin-assets', express.static(path.join(__dirname, 'public', 'admin')));
+
+// Self-hosted TinyMCE. It used to come from cdn.tiny.cloud with the literal
+// key "no-api-key", which makes the cloud build render every editor read-only
+// -- so no description field in the admin panel could be typed into. Serving
+// our own copy removes the key requirement, keeps the assets same-origin (so
+// the CSP needs no third-party stylesheet exception), and lets the panel work
+// with no internet connection.
+app.use('/vendor/tinymce', express.static(path.join(__dirname, 'node_modules', 'tinymce'), {
+  maxAge: '30d',
+  immutable: true
+}));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // View engine
