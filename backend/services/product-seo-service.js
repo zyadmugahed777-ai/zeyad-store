@@ -195,4 +195,85 @@ function buildProductSeo(product, currency = 'SAR') {
   return { title, description, canonical: url, image, tags, jsonLd };
 }
 
-module.exports = { buildProductSeo, buildDescription, absoluteImage, plain, SITE };
+/**
+ * Metadata for a category landing page.
+ *
+ * category.html is the same one-file-many-URLs shape product.html had: 44 of
+ * them sit in the sitemap, each distinguished only by ?id=. Without a canonical
+ * carrying that id they all collapse into one page, and without an og:image
+ * every shared category link previews blank.
+ *
+ * The image is borrowed from a product that actually belongs to the category,
+ * because the category itself has no photograph of its own. Nothing is
+ * invented -- if the category is empty, no image is claimed.
+ */
+function buildCategorySeo(category, products, currency = 'SAR') {
+  if (!category) return null;
+
+  const key = category.slug || category.id;
+  const url = `${SITE}/category.html?id=${encodeURIComponent(key)}`;
+  const name = category.name || category.name_ar || 'التصنيف';
+
+  const inCategory = (products || []).filter(
+    (p) => p.categorySlug === category.slug || String(p.categoryId) === String(category.id)
+  );
+
+  const count = inCategory.length;
+  const withImage = inCategory.find((p) => p.image);
+  const image = withImage ? absoluteImage(withImage.image) : null;
+
+  const description = count > 0
+    ? plain(`تسوّق ${name} من زياد للتجارة — ${count} منتج متاح بأسعار تنافسية وضمان معتمد وتوصيل داخل المدن الرئيسية.`, 155)
+    : plain(`${name} من زياد للتجارة. تصفّح التشكيلة واطلب بسهولة.`, 155);
+
+  const title = `${name} | زياد للتجارة`;
+
+  const tags = [
+    `<title>${esc(title)}</title>`,
+    `<meta name="description" content="${esc(description)}">`,
+    `<link rel="canonical" href="${esc(url)}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:title" content="${esc(title)}">`,
+    `<meta property="og:description" content="${esc(description)}">`,
+    `<meta property="og:url" content="${esc(url)}">`,
+    `<meta property="og:site_name" content="زياد للتجارة">`,
+    `<meta property="og:locale" content="ar_YE">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+    `<meta name="twitter:title" content="${esc(title)}">`,
+    `<meta name="twitter:description" content="${esc(description)}">`
+  ];
+  if (image) {
+    tags.push(`<meta property="og:image" content="${esc(image)}">`);
+    tags.push(`<meta property="og:image:alt" content="${esc(name)}">`);
+    tags.push(`<meta name="twitter:image" content="${esc(image)}">`);
+  }
+
+  // An ItemList is honest about what a category page is: a list of products,
+  // each named and linked. No prices are claimed at this level.
+  const jsonLd = count > 0
+    ? `<script type="application/ld+json">${JSON.stringify({
+        '@context': 'https://schema.org/',
+        '@type': 'ItemList',
+        name: title,
+        url,
+        numberOfItems: count,
+        itemListElement: inCategory.slice(0, 20).map((p, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: p.title,
+          url: `${SITE}/product.html?id=${encodeURIComponent(p.id)}`
+        }))
+      })}</script>`
+    : '';
+
+  return { title, description, canonical: url, image, tags, jsonLd };
+}
+
+module.exports = {
+  buildProductSeo,
+  buildCategorySeo,
+  buildDescription,
+  absoluteImage,
+  plain,
+  SITE
+};

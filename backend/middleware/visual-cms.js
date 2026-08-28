@@ -15,7 +15,7 @@ const { getStorefrontData, offersFor } = require('../services/storefront-data-se
 const { renderOffersSection } = require('../services/offer-render-service');
 const { injectCatalog } = require('../services/catalog-render-service');
 const { injectCategoryStrip } = require('../services/category-strip-service');
-const { buildProductSeo } = require('../services/product-seo-service');
+const { buildProductSeo, buildCategorySeo, SITE } = require('../services/product-seo-service');
 
 function cssPropertyNameToKebab(prop) {
   return prop.replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, '$1-$2').toLowerCase();
@@ -251,6 +251,55 @@ async function visualCmsMiddleware(req, res, next) {
               }))
               .sort((a, b) => b.productCount - a.productCount || a.sortOrder - b.sortOrder);
             injectCategoryStrip($, baseSlug, deptCategories, activeCategory);
+          }
+
+          // category.html is the same one-file-many-URLs shape product.html
+          // had: 44 of its ?id= variants sit in the sitemap, and without a
+          // canonical carrying that id they collapse into a single page.
+          if (baseSlug === 'category' && req.query.id) {
+            const key = String(req.query.id);
+            const category = (data.categories || []).find(
+              (c) => String(c.slug) === key || String(c.id) === key
+            );
+            if (category) {
+              const seo = buildCategorySeo(category, data.products);
+              if (seo) {
+                $('title').remove();
+                $('meta[name="description"]').remove();
+                $('link[rel="canonical"]').remove();
+                $('meta[property^="og:"]').remove();
+                $('meta[name^="twitter:"]').remove();
+                $('head').prepend(seo.tags.join(NEWLINE + '  ') + NEWLINE + '  ' + seo.jsonLd + NEWLINE);
+              }
+            }
+          }
+
+          // A canonical for every page that still lacks one.
+          //
+          // Eight pages had none at all, the home page among them -- which
+          // leaves zeyad.store/ and zeyad.store/index.html competing as two
+          // URLs for identical content. The self-referencing canonical is what
+          // settles that, and it also matters here for a second reason: the
+          // deployed site currently declares a canonical pointing at
+          // zeyad-for-business.com, a domain that does not resolve. Every page
+          // this server renders now states its own address on zeyad.store.
+          // A canonical written as a relative path resolves correctly in
+          // practice, but it is ambiguous the moment a page is served from a
+          // second hostname -- and this site has already been serving a
+          // canonical for a domain that does not resolve. Absolute removes the
+          // ambiguity. The target path is preserved exactly, so a page that
+          // deliberately points at another page keeps pointing there.
+          const existingCanon = $('link[rel="canonical"]').first();
+          if (existingCanon.length) {
+            const href = existingCanon.attr('href') || '';
+            if (href && !/^https?:\/\//i.test(href)) {
+              existingCanon.attr('href', SITE + (href.startsWith('/') ? href : '/' + href));
+            }
+          }
+
+          if ($('link[rel="canonical"]').length === 0) {
+            const clean = reqPath === '/index.html' ? '/' : reqPath;
+            $('head').append(NEWLINE + '  <link rel="canonical" href="' + SITE + clean + '">');
           }
 
           // Pages that must never appear in a search result.
