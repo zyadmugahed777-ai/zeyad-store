@@ -94,6 +94,19 @@ app.use(helmet({
         // cdn.tiny.cloud is gone: TinyMCE is served from /vendor/tinymce now.
         'https://cdnjs.cloudflare.com', 'https://cdn.tailwindcss.com'
       ],
+      // Helmet sets script-src-attr 'none' by default, and merges its defaults
+      // with whatever directives you pass. That default silently undid the
+      // whole point of keeping 'unsafe-inline' above: script-src governs
+      // <script> blocks, script-src-attr governs inline event HANDLERS, and
+      // 'none' killed every one of them site-wide -- 1,033 in the storefront
+      // HTML and 78 in the admin views. <script> blocks kept running, so every
+      // function was defined and simply never called: the colour presets and
+      // primary-image stars on the product form did nothing, and addToCart on
+      // every product card did nothing either.
+      //
+      // Restoring it to 'unsafe-inline' grants no capability that
+      // script-src 'unsafe-inline' does not already grant.
+      scriptSrcAttr: ["'unsafe-inline'"],
       styleSrc: [
         "'self'", "'unsafe-inline'",
         'https://fonts.googleapis.com', 'https://cdn.jsdelivr.net',
@@ -169,6 +182,21 @@ app.use((req, res, next) => {
   const p = req.path.toLowerCase();
   if (BLOCKED_STATIC_PREFIXES.some(prefix => p === prefix || p.startsWith(prefix + '/'))) {
     return sendNotFound(res);
+  }
+  next();
+});
+
+// The generated data files are rewritten every time an operator saves a
+// product or a setting, but the pages reference them at a version stamp that
+// was last bumped by hand in August. Express's default 'public, max-age=0' left
+// browsers free to serve a heuristically cached copy: a page was observed
+// holding 100 products with no taxonomy while the server was serving 402 with
+// it, which reads to the operator as "I added a product and the site ignored
+// it". These three must always be revalidated.
+const ALWAYS_FRESH = new Set(['/products_db.js', '/products_db.json', '/zfb-config.js']);
+app.use((req, res, next) => {
+  if (ALWAYS_FRESH.has(req.path)) {
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
   }
   next();
 });
