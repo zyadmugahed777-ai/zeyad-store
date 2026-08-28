@@ -123,7 +123,7 @@
               <% statusCounts.forEach(s => { %>
                 <tr>
                   <td>
-                    <span style="color: <%= helpers.statusColor(s.status) %>; background: <%= helpers.statusColor(s.status).replace('rgb', 'rgba').replace(')', ', 0.1)') %>; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;">
+                    <span style="color: <%= helpers.statusColor(s.status) %>; background: <%= helpers.statusTint(s.status, 0.1) %>; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;">
                       <%= helpers.statusLabel(s.status) %>
                     </span>
                   </td>

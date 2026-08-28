@@ -126,7 +126,9 @@
 
         <!-- Right Column: Settings & Media -->
         <div style="flex: 0 0 33.33%; padding: 12px; box-sizing: border-box;">
-          
+
+          <%- include('../../partials/offer-preview', { offer: typeof offer !== 'undefined' ? offer : null }) %>
+
           <div class="glass-card mb-4">
             <h2 style="font-size: 1.1rem; margin-bottom: 20px; color: var(--primary-color);">الصورة والنشر</h2>
             

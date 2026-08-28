@@ -167,6 +167,26 @@ function statusColor(status) {
 }
 
 /**
+ * A translucent wash of the status colour, for use as a badge background.
+ *
+ * The views were doing this themselves with
+ *   statusColor(s).replace('rgb', 'rgba').replace(')', ', 0.1)')
+ * which assumes statusColor returns an rgb() string. It returns a hex, so
+ * neither replace matched and the background came out as the *same solid
+ * colour as the text* -- the badge text was invisible, which is exactly what
+ * the operator reported on the reports screen.
+ */
+function statusTint(status, alpha = 0.15) {
+  const hex = String(statusColor(status)).replace('#', '');
+  const full = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if ([r, g, b].some((n) => Number.isNaN(n))) return 'transparent';
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/**
  * Get status label in Arabic
  */
 /**
@@ -291,6 +311,7 @@ module.exports = {
   paginationInfo,
   sanitize,
   statusColor,
+  statusTint,
   statusLabel,
   paymentLabel,
   colorSwatch,

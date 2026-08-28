@@ -1,7 +1,8 @@
 const router = require('express').Router();
 const { requireAuth, loginAdmin, setFlash } = require('../../middleware/auth');
 const csrfProtection = require('../../middleware/csrf');
-const { formatPrice, formatDate, formatDateTime, toDateInput, toDateTimeInput, parsePagination, paginationInfo, statusLabel, statusColor, paymentLabel, colorSwatch } = require('../../utils/helpers');
+const { formatPrice, formatDate, formatDateTime, toDateInput, toDateTimeInput, parsePagination, paginationInfo, statusLabel, statusColor,
+  statusTint, paymentLabel, colorSwatch } = require('../../utils/helpers');
 
 // The default-admin bootstrap now runs from server.js bootstrapDatabase(),
 // awaited and ordered after the reference-data seed it depends on. Calling it
@@ -32,6 +33,11 @@ router.use(async (req, res, next) => {
     paginationInfo, 
     statusLabel, 
     statusColor, 
+    // Translucent wash of the status colour, for badge backgrounds. The views
+    // used to derive this themselves with a replace() that assumed an rgb()
+    // string and silently produced the text colour instead, making the badge
+    // text invisible.
+    statusTint, 
     paymentLabel,
     colorSwatch
   };
