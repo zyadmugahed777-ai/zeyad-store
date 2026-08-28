@@ -149,6 +149,7 @@
                     </td>
                     <td>
                       <form action="/admin/delivery/<%= pol.id %>/toggle" method="POST" style="display:inline;">
+                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                         <button type="submit" class="badge <%= pol.is_active ? 'badge-success' : 'badge-danger' %>" style="cursor:pointer; border:none;">
                           <%= pol.is_active ? 'نشط' : 'معطل' %>
                         </button>
@@ -188,6 +189,7 @@
                   <div style="font-size: 0.8rem; color: #64748b;"><%= prov.estimated_days %></div>
                 </div>
                 <form action="/admin/delivery/provinces/<%= prov.id %>/toggle" method="POST">
+                  <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                   <button type="submit" class="badge <%= prov.is_active ? 'badge-success' : 'badge-danger' %>" style="border:none; cursor:pointer;">
                     <%= prov.is_active ? 'مفعل' : 'معطل' %>
                   </button>

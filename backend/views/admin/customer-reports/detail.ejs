@@ -176,6 +176,7 @@
           </h3>
           
           <form action="/admin/customer-reports/<%= report.id %>/status" method="POST">
+            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
             <div class="mb-3">
               <label class="form-label" style="font-size: 12px;">الحالة الحالية:</label>
               <select name="status" class="form-control">
@@ -238,6 +239,7 @@
           <% } %>
 
           <form action="/admin/customer-reports/<%= report.id %>/reward" method="POST">
+            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
             <div class="mb-2">
               <label class="form-label" style="font-size: 12px;">نوع المكافأة:</label>
               <select name="reward_type" class="form-control">

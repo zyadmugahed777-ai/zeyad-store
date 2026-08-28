@@ -145,6 +145,7 @@
           <h3 style="font-size: 16px; font-weight: 700; margin-top: 0; margin-bottom: 16px;">تحديث حالة الطلب</h3>
           
           <form action="/admin/requests/<%= request.id %>/status" method="POST">
+            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
             <div class="mb-3" style="margin-bottom: 14px;">
               <label class="form-label" style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600;">حالة الطلب</label>
               <select name="status" class="form-control" style="width: 100%;">

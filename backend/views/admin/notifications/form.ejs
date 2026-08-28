@@ -4,6 +4,7 @@
   <%- include('../../partials/topbar') %>
   <div class="admin-content">
     <form class="card admin-form narrow" action="/admin/notifications/create" method="POST">
+      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
       <div class="card-header flex-between">
         <h2>إنشاء إشعار</h2>
         <div class="row-actions">

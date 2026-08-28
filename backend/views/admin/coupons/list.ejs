@@ -169,11 +169,13 @@
                         <span class="material-symbols-rounded" style="font-size: 16px;">edit</span>
                       </a>
                       <form action="/admin/coupons/<%= c.id %>/toggle" method="POST" style="display: inline;">
+                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                         <button type="submit" class="btn btn-sm btn-outline <%= c.is_active ? 'text-warning' : 'text-success' %>" style="padding: 4px 8px;" title="<%= c.is_active ? 'تعطيل' : 'تفعيل' %>">
                           <span class="material-symbols-rounded" style="font-size: 16px;"><%= c.is_active ? 'toggle_on' : 'toggle_off' %></span>
                         </button>
                       </form>
                       <form action="/admin/coupons/<%= c.id %>/delete" method="POST" style="display: inline;" onsubmit="return confirm('تأكيد حذف هذا الكوبون نهائياً؟');">
+                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                         <button type="submit" class="btn btn-sm btn-outline text-danger" style="padding: 4px 8px;" title="حذف">
                           <span class="material-symbols-rounded" style="font-size: 16px;">delete</span>
                         </button>
