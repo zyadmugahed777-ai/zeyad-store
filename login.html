@@ -57,36 +57,16 @@
       </nav>
 
       <main class="account-page" style="padding: 60px 20px; min-height: 60vh;">
-        <div style="max-width: 440px; margin: 0 auto; background: var(--surface, #1e293b); border-radius: 24px; padding: 36px 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);">
-          <div style="text-align: center; margin-bottom: 24px;">
-            <div style="width: 56px; height: 56px; background: linear-gradient(135deg, #d97706, #b45309); color: #fff; font-size: 28px; font-weight: bold; border-radius: 16px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;" data-vid="v-456168bc">ز</div>
-            <h1 style="font-size: 24px; margin: 0 0 8px;" data-vid="v-21222e65">حسابي في زياد للتجارة</h1>
-            <p style="color: var(--text-muted, #94a3b8); font-size: 14px; margin: 0;" data-vid="v-d8691580">أدخل رقم هاتفك واسمك للدخول مباشرة أو إنشاء حساب جديد</p>
-          </div>
-
-          <form id="standalone-login-form" style="display: flex; flex-direction: column; gap: 16px;">
-            <div class="form-group" style="text-align: right;">
-              <label for="login-name" style="display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px;" data-vid="v-d7928839">الاسم الكامل</label>
-              <input type="text" id="login-name" name="name" placeholder="أدخل اسمك" required="" style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.15); background: var(--bg-card, #0f172a); color: inherit; font-size: 15px; box-sizing: border-box;">
-            </div>
-            <div class="form-group" style="text-align: right;">
-              <label for="login-phone" style="display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px;" data-vid="v-5d76f1f8">رقم الهاتف</label>
-              <input type="tel" id="login-phone" name="phone" placeholder="مثال: 775010726" required="" style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.15); background: var(--bg-card, #0f172a); color: inherit; font-size: 15px; box-sizing: border-box;">
-            </div>
-            <div class="form-group" style="text-align: right;">
-              <label for="login-email" style="display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px;" data-vid="v-e6431045">البريد الإلكتروني (اختياري)</label>
-              <input type="email" id="login-email" name="email" placeholder="name@example.com" style="width: 100%; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.15); background: var(--bg-card, #0f172a); color: inherit; font-size: 15px; box-sizing: border-box;">
-            </div>
-
-            <div id="login-error" style="display: none; color: #ef4444; font-size: 14px; text-align: center;"></div>
-
-            <button type="submit" class="btn-primary" style="padding: 16px; border-radius: 14px; font-size: 16px; font-weight: 600; cursor: pointer; border: none; background: linear-gradient(135deg, #d97706, #b45309); color: #fff; margin-top: 8px;" data-vid="v-b131f5c1">متابعة الدخول</button>
-          </form>
-
-          <div style="text-align: center; margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 16px;">
-            <p style="font-size: 13px; color: var(--text-muted, #94a3b8); margin: 0;" data-vid="v-2cc39d05">هل تود الشراء دون إنشاء حساب؟ <a href="index.html" style="color: #d97706; text-decoration: underline;" data-vid="v-18539d05">متابعة الشراء كضيف</a></p>
-          </div>
+        <div style="max-width: 460px; margin: 0 auto; background: var(--surface, #1e293b); border-radius: 24px; padding: 32px 26px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); border: 1px solid var(--line, rgba(255,255,255,0.1));">
+          <!-- The form is built by assets/js/core/auth.js so this page, the
+               حسابي page and the header modal share one implementation: one
+               contract with /api/auth, one set of error messages. -->
+          <div id="zfb-login-mount"></div>
         </div>
+
+        <p style="text-align: center; margin-top: 20px; font-size: 13px; color: var(--text-muted, #94a3b8);">
+          هل تود الشراء دون إنشاء حساب؟ <a href="index.html" style="color: var(--gold, #d97706); text-decoration: underline;">متابعة الشراء كضيف</a>
+        </p>
       </main>
 
       <footer class="footer" data-vid="v-4edb3c62">
@@ -97,32 +77,22 @@
     </div>
 
     <script src="site.js"></script>
+    <script src="assets/js/core/auth.js"></script>
     <script>
-      document.addEventListener('DOMContentLoaded', () => {
-        if (window.ZFB_AUTH && window.ZFB_AUTH.isLoggedIn()) {
+      document.addEventListener('DOMContentLoaded', async () => {
+        // Ask the server, do not consult localStorage: a hand-edited cache
+        // entry must never be enough to look signed in.
+        const user = await window.ZFB_AUTH.ready();
+        if (user && user.id) {
           window.location.href = 'account.html';
           return;
         }
 
-        const form = document.getElementById('standalone-login-form');
-        const errDiv = document.getElementById('login-error');
-
-        form.addEventListener('submit', async (e) => {
-          e.preventDefault();
-          errDiv.style.display = 'none';
-
-          const name = form.name.value.trim();
-          const phone = form.phone.value.trim();
-          const email = form.email.value.trim();
-
-          try {
-            await window.ZFB_AUTH.login({ name, phone, email });
-            window.location.href = 'account.html';
-          } catch (err) {
-            errDiv.textContent = err.message || 'حدث خطأ أثناء الدخول';
-            errDiv.style.display = 'block';
-          }
-        });
+        const mount = document.getElementById('zfb-login-mount');
+        mount.appendChild(window.ZFB_AUTH.buildAuthCard({
+          mode: new URLSearchParams(location.search).get('mode') === 'register' ? 'register' : 'login',
+          onSuccess: () => { window.location.href = 'account.html'; }
+        }));
       });
     </script>
 

@@ -26,10 +26,22 @@ const fs = require('fs');
 
 const TESTS_DIR = __dirname;
 
+// Load backend/.env before anything reads DATABASE_TYPE.
+//
+// Without this the runner spawned every suite with DATABASE_TYPE unset.
+// pg-integration.js is written to skip rather than fail in that case -- it
+// printed "SKIP: DATABASE_TYPE is (unset), not postgres", exited 0, and the
+// summary reported PASS for a suite that had asserted nothing. Twenty-four
+// checks covering repositories, RBAC, sessions and referential integrity were
+// silently not running, and `npm test` was green either way.
+require('dotenv').config({ path: path.resolve(TESTS_DIR, '..', '.env') });
+
 // Scripts that reflect the current PostgreSQL contract and are expected to pass.
 const SUITE = [
   { file: 'pg-integration.js', name: 'PostgreSQL integration (repositories, RBAC, sessions, Najm)', timeout: 180000 },
   { file: 'test-http-routes.js', name: 'Admin + AI HTTP routes', timeout: 180000 },
+  { file: 'test-customer-auth-security.js', name: 'Customer auth, isolation & IDOR (AUTH-01..21)', timeout: 300000 },
+  { file: 'test-customer-auth-races.js', name: 'Customer auth races, legacy records & guest checkout', timeout: 300000 },
 ];
 
 // Known-stale scripts, kept for reference but excluded from the default run.

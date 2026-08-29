@@ -13,6 +13,29 @@ const errorHandler = require('./middleware/error');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// ---------------------------------------------------------------------------
+// Trust exactly one reverse proxy in production.
+//
+// Two things depend on this and both fail silently without it. The session
+// cookie is `secure` in production, and express-session refuses to set a
+// secure cookie unless it believes the connection is HTTPS -- behind nginx
+// terminating TLS, Express sees plain HTTP and no customer can ever stay
+// logged in. And req.ip, which the login rate limiter counts against, would
+// be the proxy's address for every visitor on earth: one shared bucket, so
+// one attacker's lockout would lock out the whole site.
+//
+// The value is 1, not `true`. `true` trusts the entire X-Forwarded-For chain,
+// including the part the client wrote, which lets an attacker forge a fresh
+// req.ip per request and walk straight around the rate limiter. 1 means
+// "believe the single hop closest to us" -- our own nginx.
+//
+// Left off outside production, where connections are direct and req.ip is
+// already the real peer.
+// ---------------------------------------------------------------------------
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 // Node >=15 terminates the process on an unhandled promise rejection.
 // The codebase has many fire-and-forget async calls (consultations, quotes,
 // designs, contact, newsletter, settings saves, syncFrontend(), AI admin
@@ -40,9 +63,18 @@ process.on('unhandledRejection', (reason) => {
 // origins stay allowed unconditionally so local development and the test
 // suite are unaffected.
 // ---------------------------------------------------------------------------
+// The loopback entries follow the port the server was actually started on.
+// They were hardcoded to 3000, so running on any other port (a second
+// instance, the test suite, a dev server sharing the machine) made the browser
+// reject every same-machine request with the generic "حدث خطأ في الطلب" -- an
+// error that names neither CORS nor the port, and reads to whoever hits it as
+// "login is broken". Port 3000 stays listed so the common case keeps working
+// even when PORT is set to something else.
 const ALLOWED_ORIGINS = [
   'https://zeyad.store',
   'https://www.zeyad.store',
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`,
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ];
@@ -300,6 +332,18 @@ if (!USING_POSTGRES) {
 // Persistent session store (backend-agnostic: it resolves whichever session
 // repository the adapter factory is configured for, PostgreSQL or SQLite).
 const SessionStore = require('./services/session-store');
+
+// The session secret signs the cookie that carries every admin's and every
+// customer's identity. The 'zfb-fallback-secret' default below is in the
+// public source tree, so booting production without SESSION_SECRET set would
+// let anyone who has read this file mint a valid session cookie for any
+// account. Refuse to start rather than run in that state -- a server that
+// will not boot is a loud, five-minute problem; a server running on a
+// published secret is a silent one.
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+  console.error('[FATAL] SESSION_SECRET is not set. Refusing to start in production with the public fallback secret.');
+  process.exit(1);
+}
 
 // Session
 app.use(session({

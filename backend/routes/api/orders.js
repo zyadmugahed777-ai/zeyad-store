@@ -10,6 +10,7 @@ const { notificationService } = require('../../services/notification-service');
 const { generateOrderId } = require('../../utils/order-number');
 const { formatOrderForWhatsApp } = require('../../utils/whatsapp-prep');
 const { sanitize, normalizePhone } = require('../../utils/helpers');
+const { requireCustomer, currentCustomerId } = require('../../middleware/customer-auth');
 
 // Create new order
 router.post('/', async (req, res, next) => {
@@ -185,20 +186,42 @@ router.post('/', async (req, res, next) => {
       // instead of silently autocommitting on a separate connection.
       const txRepos = getRepositories(null, db);
 
-      // Find or create customer
-      let customerRecord = await txRepos.customers.findByPhone(phone);
+      // Resolve the customer this order belongs to.
+      //
+      // A signed-in customer is identified by their session, never by the
+      // phone number in the request body: otherwise a logged-in shopper could
+      // type a stranger's number at checkout and attach the order -- and the
+      // profile overwrite below -- to that stranger's account.
+      let customerRecord = sessionUserId
+        ? await txRepos.customers.findById(sessionUserId)
+        : await txRepos.customers.findByPhone(phone);
+
+      if (!customerRecord && sessionUserId) {
+        // Session points at a row that no longer exists. Fall back to the
+        // phone path rather than writing an order with a dangling customer_id.
+        customerRecord = await txRepos.customers.findByPhone(phone);
+      }
+
       let customerId;
 
       if (customerRecord) {
         customerId = customerRecord.id;
-        await txRepos.customers.update(customerId, {
-          first_name: customer.firstName,
-          last_name: customer.lastName || customerRecord.last_name,
-          email: customer.email || customerRecord.email,
-          city,
-          district,
-          address_detail: addressDetail
-        });
+
+        // Only the account's own owner may rewrite its profile. Before this
+        // check, any anonymous caller could overwrite an existing customer's
+        // name, email and address simply by placing an order that quoted their
+        // phone number -- the order itself already carries its own address
+        // snapshot, so nothing here is needed to record the delivery details.
+        if (sessionUserId && Number(sessionUserId) === Number(customerId)) {
+          await txRepos.customers.update(customerId, {
+            first_name: customer.firstName,
+            last_name: customer.lastName || customerRecord.last_name,
+            email: customer.email || customerRecord.email,
+            city,
+            district,
+            address_detail: addressDetail
+          });
+        }
       } else {
         customerId = await txRepos.customers.create({
           first_name: customer.firstName,
@@ -357,31 +380,60 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-// Track order by phone or order number
+// ---------------------------------------------------------------------------
+// Guest order tracking.
+//
+// This used to accept an order number OR a phone number, either alone. Order
+// numbers are sequential (ZFB-2026-000036), so "order number alone" meant
+// anyone could walk the whole order book -- names, phone numbers, addresses,
+// totals -- by counting. "Phone number alone" handed over a person's entire
+// purchase history to anyone who knew their number.
+//
+// A guest must now present the pair: the order number AND the phone number on
+// that order. Knowing one no longer yields the other. A signed-in customer is
+// already identified, so they may look up their own orders with the order
+// number by itself.
+// ---------------------------------------------------------------------------
 router.all(['/track', '/track/:phoneOrOrder'], async (req, res, next) => {
   try {
     const repos = getRepositories();
-    const queryParam = req.params.phoneOrOrder || req.query.orderNumber || req.query.phone || req.body.orderNumber || req.body.phone || '';
-    const cleanParam = String(queryParam).trim().replace(/^#/, '');
+    const sessionCustomerId = req.session?.customer?.id || null;
 
-    const phoneParam = String(req.query.phone || req.body.phone || '').trim();
-    const orderNumberParam = String(req.query.orderNumber || req.body.orderNumber || cleanParam).trim().replace(/^#/, '');
+    const positional = String(req.params.phoneOrOrder || '').trim().replace(/^#/, '');
+    const orderNumberParam = String(req.query.orderNumber || req.body.orderNumber || positional || '').trim().replace(/^#/, '');
+    const cleanPhone = normalizePhone(req.query.phone || req.body.phone || '');
 
-    if (!cleanParam && !phoneParam && !orderNumberParam) {
-      return res.status(400).json({ success: false, error: 'يرجى إدخال رقم الطلب أو رقم الهاتف' });
+    if (!orderNumberParam) {
+      return res.status(400).json({ success: false, error: 'يرجى إدخال رقم الطلب' });
     }
 
-    const cleanPhone = normalizePhone(phoneParam || cleanParam);
-    const orders = (await repos.orders.findForTracking(orderNumberParam, cleanPhone)) || [];
-
-    if (orders.length === 0) {
-      return res.status(404).json({ success: false, error: 'لم يتم العثور على أي طلب مطابق للبيانات المدخلة' });
+    if (!sessionCustomerId && (!cleanPhone || cleanPhone.length < 8)) {
+      return res.status(400).json({
+        success: false,
+        code: 'PHONE_REQUIRED',
+        error: 'يرجى إدخال رقم الطلب ورقم الهاتف المستخدم في الطلب معاً، أو تسجيل الدخول لعرض طلباتك'
+      });
     }
 
-    const result = await Promise.all(orders.map(async ord => ({
-      ...ord,
-      items: (await repos.orders.findItemsByOrderId(ord.id)) || []
-    })));
+    const order = await repos.orders.findByOrderId(orderNumberParam);
+
+    // One response for "no such order" and for "that order is not yours".
+    // Distinguishing them would confirm which order numbers exist, which is
+    // the enumeration this endpoint is being closed against.
+    const notFound = () => res.status(404).json({
+      success: false,
+      error: 'لم يتم العثور على أي طلب مطابق للبيانات المدخلة'
+    });
+
+    if (!order) return notFound();
+
+    const belongsToSession = sessionCustomerId && Number(order.customer_id) === Number(sessionCustomerId);
+    const phoneMatches = cleanPhone && normalizePhone(order.phone) === cleanPhone;
+
+    if (!belongsToSession && !phoneMatches) return notFound();
+
+    const items = (await repos.orders.findItemsByOrderId(order.id)) || [];
+    const result = [{ ...order, items }];
 
     res.json({
       success: true,
@@ -395,23 +447,21 @@ router.all(['/track', '/track/:phoneOrOrder'], async (req, res, next) => {
   }
 });
 
-// My Orders endpoint for customer account
-router.get('/my-orders', async (req, res, next) => {
+// ---------------------------------------------------------------------------
+// The signed-in customer's own orders.
+//
+// The previous version resolved the customer from ?phone= when there was no
+// session -- any phone number returned that person's orders -- and, failing
+// even that, fell back to `findAll({}, 10, 0)`: the ten most recent orders in
+// the entire store, handed to any caller who sent a guestId header. Identity
+// now comes from the session and from nowhere else.
+// ---------------------------------------------------------------------------
+router.get('/my-orders', requireCustomer, async (req, res, next) => {
   try {
     const repos = getRepositories();
-    const sessionCustomer = req.session?.customer || null;
-    const phone = req.query.phone || (sessionCustomer ? sessionCustomer.phone : '');
-    const cleanPhone = normalizePhone(phone);
-    const guestId = req.query.guestId || req.headers['x-guest-id'] || '';
+    const customerId = currentCustomerId(req);
 
-    let orders = [];
-    if (sessionCustomer && sessionCustomer.id) {
-      orders = (await repos.orders.findByCustomer(sessionCustomer.id)) || [];
-    } else if (cleanPhone && cleanPhone.length >= 8) {
-      orders = (await repos.orders.findByPhone(cleanPhone)) || [];
-    } else if (guestId) {
-      orders = (await repos.orders.findAll({}, 10, 0)) || [];
-    }
+    const orders = (await repos.orders.findByCustomer(customerId)) || [];
 
     const result = await Promise.all(orders.map(async ord => ({
       ...ord,
@@ -435,8 +485,17 @@ router.post('/validate-coupon', async (req, res) => {
     const code = req.body.code || req.body.couponCode || '';
     const subtotal = parseFloat(req.body.subtotal) || 0;
     const currency = req.body.currency || 'SAR';
-    const customerPhone = req.body.phone || req.body.customerPhone || null;
-    const customerId = req.session?.customer?.id || null;
+    const customerId = currentCustomerId(req);
+
+    // Coupon eligibility is per customer ("one use each"), and the phone is
+    // what identifies them to the coupon service. For a signed-in customer it
+    // therefore has to come from the session: taking it from the body let
+    // someone quote a stranger's number to probe whether that person had
+    // already used a coupon, or to spend against their allowance. A guest has
+    // no session, so their number still comes from the request.
+    const customerPhone = customerId
+      ? normalizePhone(req.session?.customer?.phone)
+      : (req.body.phone || req.body.customerPhone || null);
 
     const subtotalSar = currency === 'SAR' ? subtotal : subtotal / (await currencyService.getExchangeRate(currency));
 
@@ -469,14 +528,29 @@ router.post('/validate-coupon', async (req, res) => {
   }
 });
 
-// Single order details by ID
-router.get('/:orderId', async (req, res, next) => {
+// ---------------------------------------------------------------------------
+// A single order.
+//
+// This was the plainest IDOR in the codebase: GET /api/orders/ZFB-2026-000012
+// returned the order, its items, and the joined customer's name, phone, email
+// and address to anyone who asked, with no session of any kind. Order numbers
+// count upwards, so the whole customer list was one for-loop away.
+//
+// Holding the id is no longer sufficient. The order must belong to the
+// session's own customer -- or the caller must be a signed-in operator, whose
+// access to customer data is granted by the admin panel's RBAC and is
+// unaffected by this route.
+// ---------------------------------------------------------------------------
+router.get('/:orderId', requireCustomer, async (req, res, next) => {
   try {
     const repos = getRepositories();
-    const orderIdParam = req.params.orderId;
+    const customerId = currentCustomerId(req);
 
-    const order = await repos.orders.findByOrderId(orderIdParam);
-    if (!order) {
+    const order = await repos.orders.findByOrderId(req.params.orderId);
+
+    // "Not yours" and "does not exist" answer identically, so a 403/404 split
+    // cannot be used to discover which order numbers are real.
+    if (!order || Number(order.customer_id) !== Number(customerId)) {
       return res.status(404).json({ success: false, error: 'الطلب غير موجود' });
     }
 

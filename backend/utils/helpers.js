@@ -106,15 +106,79 @@ function isValidYemeniPhone(phone) {
 }
 
 /**
- * Normalize phone number to standard format
+ * Arabic-Indic (U+0660..U+0669) and Extended Arabic-Indic (U+06F0..U+06F9)
+ * digits arrive from Arabic keyboards and from text pasted out of WhatsApp.
+ * They read as a phone number to a person and as nothing at all to a regex,
+ * so a customer who typed one could never be found again. Fold them to ASCII
+ * before anything else looks at the string.
+ */
+function toAsciiDigits(value) {
+  return String(value == null ? '' : value)
+    .replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 0x0660 + 48))
+    .replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 0x06F0 + 48));
+}
+
+/**
+ * Normalize a phone number to its canonical national form.
+ *
+ * The phone number is the customer's identity, so two spellings of the same
+ * number must collapse to one string or one person ends up with two accounts.
+ * The live table proves this went wrong already: id 3 holds '+967770420928'
+ * and id 4 holds '770420928' -- one person, two rows -- while id 6 holds
+ * '0501234567' with its trunk zero still attached.
+ *
+ * The rules, in order: fold Arabic digits, drop every character that is not a
+ * digit, drop the Yemeni country code in any of its three spellings, then
+ * drop a single trunk '0'. What is left is the national number and nothing
+ * else.
+ *
+ * Existing rows are NOT rewritten by this -- that would be a destructive data
+ * migration. Lookups tolerate the old spellings instead: see phoneVariants()
+ * and the customer repositories' findByPhone().
  */
 function normalizePhone(phone) {
   if (!phone) return '';
-  let cleaned = phone.replace(/[\s\-\(\)]/g, '');
+  let cleaned = toAsciiDigits(phone).trim();
+
+  const hadPlus = cleaned.startsWith('+');
+  cleaned = cleaned.replace(/\D/g, '');
+  if (!cleaned) return '';
+
   if (cleaned.startsWith('00967')) cleaned = cleaned.substring(5);
-  else if (cleaned.startsWith('+967')) cleaned = cleaned.substring(4);
-  else if (cleaned.startsWith('967')) cleaned = cleaned.substring(3);
+  else if (hadPlus && cleaned.startsWith('967')) cleaned = cleaned.substring(3);
+  else if (cleaned.startsWith('967') && cleaned.length > 9) cleaned = cleaned.substring(3);
+
+  if (cleaned.length > 1 && cleaned.startsWith('0')) cleaned = cleaned.substring(1);
+
   return cleaned;
+}
+
+/**
+ * Every spelling under which a given phone number may already be stored.
+ *
+ * normalizePhone() defines the canonical form for everything written from now
+ * on, but rows written before it existed carry '+967...', '00967...', '967...'
+ * or a leading trunk zero. A customer typing their number has to reach their
+ * own account whichever shape it happens to be sitting in, so identity lookups
+ * match this whole set rather than one string.
+ *
+ * The canonical form is always first, so a caller resolving several rows to
+ * one can prefer the canonical row deterministically.
+ *
+ * @param {string} phone
+ * @returns {string[]} unique candidate spellings, canonical form first
+ */
+function phoneVariants(phone) {
+  const national = normalizePhone(phone);
+  if (!national) return [];
+
+  return [...new Set([
+    national,
+    `0${national}`,
+    `967${national}`,
+    `+967${national}`,
+    `00967${national}`
+  ])];
 }
 
 /**
@@ -307,6 +371,8 @@ module.exports = {
   toDateTimeInput,
   isValidYemeniPhone,
   normalizePhone,
+  phoneVariants,
+  toAsciiDigits,
   parsePagination,
   paginationInfo,
   sanitize,

@@ -305,44 +305,19 @@ class SqliteOrderRepo extends BaseRepository {
    * @returns {Array<Object>}
    */
   findForTracking(orderNumberParam, cleanPhone) {
-    let orders = [];
+    // Both identifiers required, no fallback -- see the PostgreSQL adapter's
+    // findForTracking for why the old three-query fallback chain meant the
+    // pair check never actually held.
+    if (!orderNumberParam || !cleanPhone || cleanPhone.length < 8) return [];
 
-    if (orderNumberParam && cleanPhone && cleanPhone.length >= 8) {
-      orders = this.db.prepare(`
-        SELECT o.*, c.first_name, c.last_name, c.phone, c.email
-        FROM orders o
-        JOIN customers c ON o.customer_id = c.id
-        WHERE (o.order_id = ? OR UPPER(o.order_id) = ? OR CAST(o.id AS TEXT) = ?)
-          AND (c.phone = ? OR c.phone LIKE ?)
-        ORDER BY o.id DESC
-      `).all(orderNumberParam, orderNumberParam.toUpperCase(), orderNumberParam, cleanPhone, `%${cleanPhone}%`);
-    }
-
-    if (!orders || orders.length === 0) {
-      if (orderNumberParam) {
-        orders = this.db.prepare(`
-          SELECT o.*, c.first_name, c.last_name, c.phone, c.email
-          FROM orders o
-          JOIN customers c ON o.customer_id = c.id
-          WHERE o.order_id = ? OR UPPER(o.order_id) = ? OR CAST(o.id AS TEXT) = ?
-          ORDER BY o.id DESC
-        `).all(orderNumberParam, orderNumberParam.toUpperCase(), orderNumberParam);
-      }
-    }
-
-    if (!orders || orders.length === 0) {
-      if (cleanPhone && cleanPhone.length >= 8) {
-        orders = this.db.prepare(`
-          SELECT o.*, c.first_name, c.last_name, c.phone, c.email
-          FROM orders o
-          JOIN customers c ON o.customer_id = c.id
-          WHERE c.phone = ? OR c.phone LIKE ?
-          ORDER BY o.id DESC
-        `).all(cleanPhone, `%${cleanPhone}%`);
-      }
-    }
-
-    return orders || [];
+    return this.db.prepare(`
+      SELECT o.*, c.first_name, c.last_name, c.phone, c.email
+      FROM orders o
+      JOIN customers c ON o.customer_id = c.id
+      WHERE (o.order_id = ? OR UPPER(o.order_id) = ? OR CAST(o.id AS TEXT) = ?)
+        AND c.phone = ?
+      ORDER BY o.id DESC
+    `).all(orderNumberParam, String(orderNumberParam).toUpperCase(), orderNumberParam, cleanPhone) || [];
   }
 
   /**

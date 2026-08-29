@@ -60,7 +60,7 @@
         <div class="account-layout">
           
           <!-- Desktop Sidebar (Hidden on mobile) -->
-          <aside class="account-sidebar desktop-only" data-vid="v-be5bd955">
+          <aside class="account-sidebar desktop-only" data-vid="v-be5bd955" style="display:none">
             <div class="account-user-card">
               <div class="account-avatar">ع</div>
               <div class="account-user-info">
@@ -99,13 +99,13 @@
 
           <!-- Main Content -->
           <div class="account-content">
-            <section class="account-hero" data-vid="v-5805d341">
+            <section class="account-hero" data-vid="v-5805d341" style="display:none">
               <h1 data-vid="v-b2e5d84b">أهلاً بك، عبدالله.</h1>
               <p data-vid="v-55a863d7">ماذا تحب أن نفعل اليوم في مساحتك؟</p>
             </section>
 
             <!-- Action Grid for Hub Navigation -->
-            <div class="account-action-grid">
+            <div class="account-action-grid" style="display:none">
               <a href="account-reservations.html" class="account-action-card" data-vid="v-f26d88a7">
                 <div class="action-card-icon">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
@@ -140,7 +140,7 @@
             </div>
 
             <!-- Personalized Recommendations -->
-            <section class="personal-recommendations" aria-labelledby="recommend-title" data-vid="v-97980844">
+            <section class="personal-recommendations" aria-labelledby="recommend-title" data-vid="v-97980844" style="display:none">
               <div class="recommendations-header">
                 <h2 id="recommend-title" data-vid="v-85b635c7">مختارات لتكملة مساحتك</h2>
                 <p data-vid="v-8a532aea">بناءً على حجزك السابق لغرفة المعيشة، قد تهمك هذه الإضافات.</p>
@@ -333,101 +333,117 @@
 
   <script src="assets/js/core/auth.js"></script>
   <script>
+    /**
+     * The حسابي hub.
+     *
+     * Signed out, the page shows the sign-in / create-account card and hides
+     * the personal panels. Signed in, it greets the customer and restores the
+     * hub. Which of the two it is comes from window.ZFB_AUTH.ready(), i.e.
+     * from the server -- never from localStorage, which is what the previous
+     * version trusted and which anyone could edit to impersonate a customer.
+     */
     document.addEventListener('DOMContentLoaded', () => {
-      function renderAccountHub() {
-        const user = window.ZFB_AUTH ? window.ZFB_AUTH.getUser() : null;
-        const accountContent = document.querySelector('.account-content');
-        const heroSection = document.querySelector('.account-hero');
-        const nameHeader = document.querySelector('.account-user-info h3');
-        const emailHeader = document.querySelector('.account-user-info span');
-        const avatar = document.querySelector('.account-avatar');
+      const accountContent = document.querySelector('.account-content');
+      const heroSection = document.querySelector('.account-hero');
+      const actionGrid = document.querySelector('.account-action-grid');
+      const sidebar = document.querySelector('.account-sidebar');
+      // Its copy reads "based on your previous booking" -- addressed to someone
+      // with an account, so it cannot greet a signed-out visitor either.
+      const recommendations = document.querySelector('.personal-recommendations');
+      const nameHeader = document.querySelector('.account-user-info h3');
+      const contactHeader = document.querySelector('.account-user-info span');
+      const avatar = document.querySelector('.account-avatar');
 
-        let authBox = document.getElementById('zfb-account-auth-box');
-
-        if (user && user.phone) {
-          if (heroSection) {
-            heroSection.innerHTML = `
-              <h1 style="font-size:1.5rem; margin:0 0 6px;">أهلاً بك، ${user.name || 'عميلنا العزيز'}. ✨</h1>
-              <p style="margin:0; opacity:0.9;">رقم الهاتف: <strong>${user.phone}</strong> | مساحتك الخاصة بالمتجر</p>
-            `;
-          }
-          if (nameHeader) nameHeader.textContent = user.name || 'عميلنا العزيز';
-          if (emailHeader) emailHeader.textContent = user.phone;
-          if (avatar) avatar.textContent = (user.name ? user.name[0] : 'ع').toUpperCase();
-          if (authBox) authBox.remove();
-        } else {
-          if (heroSection) {
-            heroSection.innerHTML = `
-              <h1 style="font-size:1.4rem; margin:0 0 6px;">مساحتي الخاصة - تسجيل الدخول</h1>
-              <p style="margin:0; opacity:0.9;">سجل دخولك برقم هاتفك لحفظ طلباتك ومفضلتك تلقائياً</p>
-            `;
-          }
-          if (nameHeader) nameHeader.textContent = 'زائر محترم';
-          if (emailHeader) emailHeader.textContent = 'قم بتسجيل الدخول لحفظ طلباتك';
-
-          if (accountContent && !authBox) {
-            authBox = document.createElement('div');
-            authBox.id = 'zfb-account-auth-box';
-            authBox.style.cssText = `
-              background: var(--surface, #ffffff);
-              border: 1px solid var(--line, #e2e8f0);
-              border-radius: 18px;
-              padding: 24px 20px;
-              margin: 16px 0 24px;
-              box-shadow: 0 10px 28px rgba(0,0,0,0.07);
-            `;
-            authBox.innerHTML = `
-              <div style="text-align:center; margin-bottom:18px;">
-                <div style="width:52px; height:52px; background:var(--gold, #c79a52); color:#fff; font-size:26px; font-weight:800; border-radius:14px; display:inline-flex; align-items:center; justify-content:center; margin-bottom:10px;">ز</div>
-                <h2 style="font-size:1.25rem; font-weight:800; margin:0 0 6px; color:var(--ink,#111);">تسجيل الدخول / إنشاء حساب</h2>
-                <p style="color:var(--ink-soft,#64748b); font-size:0.88rem; margin:0;">أدخل اسمك ورقم هاتفك للدخول المباشر لمساحتك</p>
-              </div>
-              <form id="zfb-main-login-form" style="max-width:380px; margin:0 auto;">
-                <div style="margin-bottom:14px; text-align:right;">
-                  <label style="display:block; font-size:0.85rem; font-weight:700; margin-bottom:6px; color:var(--ink,#111);">الاسم الكامل</label>
-                  <input type="text" name="fullname" placeholder="مثال: عبدالله محمد" required style="width:100%; height:44px; padding:0 14px; border-radius:10px; border:1px solid var(--line,#cbd5e1); font-family:inherit; font-size:0.95rem; background:var(--surface-alt,#fafafa); color:inherit;">
-                </div>
-                <div style="margin-bottom:16px; text-align:right;">
-                  <label style="display:block; font-size:0.85rem; font-weight:700; margin-bottom:6px; color:var(--ink,#111);">رقم الهاتف / الواتساب</label>
-                  <input type="tel" name="phone" placeholder="مثال: 775010726" required style="width:100%; height:44px; padding:0 14px; border-radius:10px; border:1px solid var(--line,#cbd5e1); font-family:inherit; font-size:0.95rem; background:var(--surface-alt,#fafafa); color:inherit;">
-                </div>
-                <div id="zfb-login-err" style="display:none; color:#ef4444; margin-bottom:12px; font-size:0.85rem; text-align:center; font-weight:600;"></div>
-                <button type="submit" style="width:100%; height:48px; border-radius:12px; background:var(--gold,#c79a52); color:#ffffff; font-weight:800; font-size:1rem; border:none; cursor:pointer; box-shadow:0 4px 14px rgba(199,154,82,0.35);">دخول مباشر للحساب 🚀</button>
-              </form>
-            `;
-
-            if (accountContent.children.length > 1) {
-              accountContent.insertBefore(authBox, accountContent.children[1]);
-            } else {
-              accountContent.appendChild(authBox);
-            }
-
-            authBox.querySelector('#zfb-main-login-form').addEventListener('submit', async (e) => {
-              e.preventDefault();
-              const name = e.target.fullname.value.trim();
-              const phone = e.target.phone.value.trim();
-              const errDiv = authBox.querySelector('#zfb-login-err');
-              errDiv.style.display = 'none';
-
-              try {
-                if (window.ZFB_AUTH) {
-                  await window.ZFB_AUTH.login({ name, phone });
-                  renderAccountHub();
-                } else {
-                  localStorage.setItem('zfb_user', JSON.stringify({ name, phone }));
-                  renderAccountHub();
-                }
-              } catch (err) {
-                errDiv.textContent = err.message || 'حدث خطأ في التسجيل';
-                errDiv.style.display = 'block';
-              }
-            });
-          }
-        }
+      // The sidebar's "تسجيل الخروج" was a plain link to index.html: it looked
+      // like signing out and left the session entirely intact.
+      const logoutLink = Array.from(document.querySelectorAll('.account-nav-link'))
+        .find(a => a.textContent.trim().startsWith('تسجيل الخروج'));
+      if (logoutLink) {
+        logoutLink.setAttribute('href', '#');
+        logoutLink.addEventListener('click', async (e) => {
+          e.preventDefault();
+          await window.ZFB_AUTH.logout();
+          window.location.href = 'index.html';
+        });
       }
 
-      renderAccountHub();
-      window.addEventListener('zfb-auth-change', renderAccountHub);
+      function hide(el) { if (el) el.style.display = 'none'; }
+      function show(el) { if (el) el.style.removeProperty('display'); }
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function renderSignedIn(user) {
+        const displayName = user.name || 'عميلنا العزيز';
+
+        if (heroSection) {
+          heroSection.innerHTML =
+            '<h1>أهلاً بك، ' + escapeHtml(displayName) + '.</h1>' +
+            '<p>مساحتك الخاصة: طلباتك، بياناتك، وسلتك في مكان واحد.</p>';
+        }
+        if (nameHeader) nameHeader.textContent = displayName;
+        if (contactHeader) contactHeader.textContent = user.phone || '';
+        if (avatar) avatar.textContent = (displayName[0] || 'ع').toUpperCase();
+
+        // Toggling the `hidden` attribute is not enough here: styles.css gives
+        // .account-sidebar, .account-hero and .account-action-grid explicit
+        // display rules, and an author `display` beats the UA stylesheet's
+        // [hidden] { display: none }. The element stayed on screen. Clearing an
+        // inline display lets each element fall back to its own CSS.
+        show(sidebar);
+        show(heroSection);
+        show(actionGrid);
+        show(recommendations);
+        document.querySelectorAll('.zfb-account-gate').forEach(el => el.remove());
+      }
+
+      function renderSignedOut() {
+        // The page ships with placeholder content -- a fake name, a fake email,
+        // a greeting for someone called عبدالله. Leaving any of it on screen for
+        // a signed-out visitor reads as someone else's account.
+        hide(heroSection);
+        hide(actionGrid);
+        hide(recommendations);
+        // The sidebar links lead to pages that need a session anyway; showing
+        // a placeholder identity next to them just invites a dead end.
+        hide(sidebar);
+
+        if (document.querySelector('.zfb-account-gate')) return;
+
+        const gate = document.createElement('section');
+        gate.className = 'zfb-account-gate';
+        gate.style.cssText = [
+          'background: var(--surface, #ffffff)',
+          'border: 1px solid var(--line, #e2e8f0)',
+          'border-radius: 20px',
+          'padding: 32px 24px',
+          'margin: 8px 0 28px',
+          'box-shadow: 0 12px 32px rgba(0,0,0,0.07)'
+        ].join('; ');
+
+        gate.appendChild(window.ZFB_AUTH.buildAuthCard({
+          onSuccess: () => { /* the auth-change event below re-renders */ }
+        }));
+
+        if (accountContent) accountContent.prepend(gate);
+      }
+
+      function render() {
+        const user = window.ZFB_AUTH ? window.ZFB_AUTH.getUser() : null;
+        if (user && user.id) renderSignedIn(user);
+        else renderSignedOut();
+      }
+
+      if (window.ZFB_AUTH) {
+        // Paint from the cache immediately so the page is not blank, then
+        // correct it the moment the server answers.
+        render();
+        window.ZFB_AUTH.ready().then(render);
+        window.addEventListener('zfb-auth-change', render);
+      }
     });
   </script>
   

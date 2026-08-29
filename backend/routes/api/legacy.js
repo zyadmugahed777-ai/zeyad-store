@@ -86,34 +86,56 @@ router.post('/submit-form', upload.any(), (req, res, next) => {
   createContactLikeRequest('contact', 'رسالة من نموذج الموقع', req, res, next);
 });
 
-// Fixed Track Order Endpoint (Accepts orderNumber & phone directly with 200 OK)
-router.all('/track-order', (req, res, next) => {
+// ---------------------------------------------------------------------------
+// Order tracking (the endpoint track-order.html actually posts to).
+//
+// Two things were wrong here. Security: an order number alone was enough to
+// read anyone's order -- name, phone, email, address -- and order numbers run
+// in sequence, so the whole book was countable; a phone number alone returned
+// that person's latest order to anyone who knew their number. A guest must now
+// present both, and a signed-in customer may look up their own orders with the
+// number alone.
+//
+// Correctness: the handler was synchronous while the repository is async under
+// PostgreSQL, so `order` was always an unresolved Promise -- truthy, never
+// null, and serialized as `{}`. Every lookup answered
+// `{"success":true,"data":{}}` regardless of input. It is async now.
+// ---------------------------------------------------------------------------
+router.all('/track-order', async (req, res, next) => {
   try {
     const repos = getRepositories();
-    const orderNumber = String(req.body.orderNumber || req.query.orderNumber || '').trim();
+    const sessionCustomerId = req.session?.customer?.id || null;
+    const orderNumber = String(req.body.orderNumber || req.query.orderNumber || '').trim().replace(/^#/, '');
     const phone = normalizePhone(String(req.body.phone || req.query.phone || '').trim());
 
-    if (!orderNumber && !phone) {
-      return res.status(400).json({ success: false, error: 'يرجى إدخال رقم الطلب أو رقم الهاتف' });
+    if (!orderNumber) {
+      return res.status(400).json({ success: false, error: 'يرجى إدخال رقم الطلب' });
     }
 
-    let order = null;
-    if (orderNumber) {
-      order = repos.orders.findByOrderId(orderNumber);
+    if (!sessionCustomerId && (!phone || phone.length < 8)) {
+      return res.status(400).json({
+        success: false,
+        code: 'PHONE_REQUIRED',
+        error: 'يرجى إدخال رقم الطلب ورقم الهاتف المستخدم في الطلب معاً، أو تسجيل الدخول لعرض طلباتك'
+      });
     }
 
-    if (!order && phone) {
-      const customer = repos.customers.findByPhone(phone);
-      if (customer) {
-        order = repos.orders.findLatestByCustomerId(customer.id);
-      }
-    }
+    const order = await repos.orders.findByOrderId(orderNumber);
 
-    if (!order) {
-      return res.status(404).json({ success: false, error: 'لم يتم العثور على طلب مطابق للمعلومات المدخلة' });
-    }
+    // "No such order" and "not your order" answer identically, so the response
+    // cannot be used to discover which order numbers exist.
+    const notFound = () => res.status(404).json({
+      success: false,
+      error: 'لم يتم العثور على طلب مطابق للمعلومات المدخلة'
+    });
 
-    order.items = repos.orders.findRawItemsByOrderId(order.id);
+    if (!order) return notFound();
+
+    const belongsToSession = sessionCustomerId && Number(order.customer_id) === Number(sessionCustomerId);
+    const phoneMatches = phone && normalizePhone(order.phone) === phone;
+    if (!belongsToSession && !phoneMatches) return notFound();
+
+    order.items = (await repos.orders.findRawItemsByOrderId(order.id)) || [];
 
     res.json({
       success: true,

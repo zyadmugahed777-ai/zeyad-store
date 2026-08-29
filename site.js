@@ -875,18 +875,28 @@
       } catch (_) {}
     })();
 
-    // Auto-prefill if customer is logged in
-    if (window.ZFB_AUTH && window.ZFB_AUTH.isLoggedIn()) {
-      const user = window.ZFB_AUTH.getUser();
-      if (user) {
-        if (user.firstName && getInput("first-name") && !getInput("first-name").value) getInput("first-name").value = user.firstName;
-        if (user.lastName && getInput("last-name") && !getInput("last-name").value) getInput("last-name").value = user.lastName;
-        if (user.phone && getInput("phone") && !getInput("phone").value) getInput("phone").value = user.phone;
-        if (user.email && getInput("email") && !getInput("email").value) getInput("email").value = user.email;
-        if (user.city && getInput("city") && !getInput("city").value) getInput("city").value = user.city;
-        if (user.district && getInput("district") && !getInput("district").value) getInput("district").value = user.district;
-        if (user.addressDetail && getInput("address-detail") && !getInput("address-detail").value) getInput("address-detail").value = user.addressDetail;
-      }
+    // Auto-prefill if the customer is logged in.
+    //
+    // Waits on ready(), which resolves once the server has answered
+    // /api/auth/me. The old code read a synchronous localStorage snapshot, so
+    // the fields it filled reflected whatever was cached rather than who the
+    // server says is signed in -- and on a cold load, with the cache empty,
+    // they were simply not filled at all.
+    if (window.ZFB_AUTH && window.ZFB_AUTH.ready) {
+      window.ZFB_AUTH.ready().then((user) => {
+        if (!user || !user.id) return;
+        const fill = (id, value) => {
+          const field = getInput(id);
+          if (value && field && !field.value) field.value = value;
+        };
+        fill("first-name", user.firstName);
+        fill("last-name", user.lastName);
+        fill("phone", user.phone);
+        fill("email", user.email);
+        fill("city", user.city);
+        fill("district", user.district);
+        fill("address-detail", user.addressDetail);
+      });
     }
 
     ["first-name", "last-name", "phone", "email", "city", "district", "address-detail", "notes", "payment-method"].forEach((id) => {

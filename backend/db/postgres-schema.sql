@@ -784,6 +784,11 @@ CREATE TABLE IF NOT EXISTS "customers" (
   "notes" TEXT,
   "total_orders" NUMERIC(20,2) DEFAULT 0,
   "total_spent" NUMERIC(20,2) DEFAULT 0,
+  -- NULL means "contact record created implicitly at checkout, not a login".
+  -- The login path refuses a NULL hash outright rather than comparing to it.
+  "password_hash" TEXT,
+  "password_updated_at" TIMESTAMPTZ,
+  "last_login_at" TIMESTAMPTZ,
   "created_at" TIMESTAMPTZ DEFAULT NOW(),
   "updated_at" TIMESTAMPTZ DEFAULT NOW()
 );

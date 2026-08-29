@@ -111,7 +111,7 @@
               <p data-vid="v-d41578c4">تستخدم هذه البيانات لتسهيل عملية التواصل والطلب.</p>
             </div>
             
-            <form class="profile-form-grid" id="profileForm" aria-label="تحديث البيانات الشخصية" method="POST" action="/api/auth/profile">
+            <form class="profile-form-grid" id="profileForm" aria-label="تحديث البيانات الشخصية">
               <div class="profile-form-group">
                 <label class="form-label" for="firstName" data-vid="v-d43df817">الاسم الأول <span class="req" data-vid="v-0ce9f176">*</span></label>
                 <input class="form-input" type="text" id="firstName" name="firstName" placeholder="أدخل اسمك الأول" required="" autocomplete="given-name" maxlength="80">
@@ -265,9 +265,18 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      const user = window.ZFB_AUTH ? window.ZFB_AUTH.getUser() : null;
-      if (user) {
+    document.addEventListener('DOMContentLoaded', async () => {
+      // The server decides who this is. Reading it from localStorage (as this
+      // page used to) meant the form could be pre-filled with any identity a
+      // visitor typed into their own browser storage.
+      const user = window.ZFB_AUTH ? await window.ZFB_AUTH.ready() : null;
+
+      if (!user || !user.id) {
+        window.location.href = 'account.html';
+        return;
+      }
+
+      {
         const fn = document.getElementById('firstName');
         const ln = document.getElementById('lastName');
         const ph = document.getElementById('phone');
@@ -277,7 +286,17 @@
 
         if (fn && user.firstName) fn.value = user.firstName;
         if (ln && user.lastName) ln.value = user.lastName;
-        if (ph && user.phone) ph.value = user.phone;
+        if (ph && user.phone) {
+          ph.value = user.phone;
+          // The phone number is the account identity; changing it is an
+          // operator action, and /api/auth/profile ignores it. Showing it as
+          // an editable field would promise a change that never happens.
+          ph.readOnly = true;
+          ph.setAttribute('aria-readonly', 'true');
+          ph.title = 'رقم الهاتف هو معرّف حسابك. لتغييره تواصل مع خدمة العملاء.';
+          ph.style.opacity = '0.75';
+          ph.style.cursor = 'not-allowed';
+        }
         if (em && user.email) em.value = user.email;
         if (nameHeader) nameHeader.textContent = user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim();
         if (emailHeader) emailHeader.textContent = user.email || user.phone || 'حساب مفعل';
@@ -334,12 +353,21 @@
           e.preventDefault();
           const firstName = document.getElementById('firstName')?.value.trim();
           const lastName = document.getElementById('lastName')?.value.trim();
-          const phone = document.getElementById('phone')?.value.trim();
           const email = document.getElementById('email')?.value.trim();
 
-          if (window.ZFB_AUTH) {
-            await window.ZFB_AUTH.updateProfile({ firstName, lastName, phone, email, name: `${firstName} ${lastName}`.trim() });
+          if (!window.ZFB_AUTH) return;
+
+          try {
+            // No phone: the endpoint does not accept a change of identity.
+            await window.ZFB_AUTH.updateProfile({
+              firstName, lastName, email,
+              name: `${firstName} ${lastName}`.trim()
+            });
             alert('تم حفظ البيانات بنجاح');
+          } catch (err) {
+            // The failure used to be swallowed and the page said nothing,
+            // so a rejected save looked exactly like a successful one.
+            alert(err.message || 'تعذر حفظ البيانات، حاول مرة أخرى');
           }
         });
       }
