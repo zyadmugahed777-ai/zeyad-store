@@ -27,17 +27,17 @@
       .btn-submit svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; }
     </style>
   
-    <link rel="stylesheet" href="styles.css?v=20260818-v38">
-    <link rel="stylesheet" href="production-polish.css?v=20260824-v52">
-    <link rel="stylesheet" href="responsive-pro.css?v=20260818-v38">
-  <link rel="stylesheet" href="mobile-first.css?v=10eb7059">
+    <link rel="stylesheet" href="styles.css?v=20260829-v2140">
+    <link rel="stylesheet" href="production-polish.css?v=20260829-v2140">
+    <link rel="stylesheet" href="responsive-pro.css?v=20260829-v2140">
+  <link rel="stylesheet" href="mobile-first.css?v=20260829-v2140">
 
     <!-- ZFB Core UX Systems -->
     <script src="assets/js/core/translations.js"></script>
     <script src="assets/js/core/i18n.js"></script>
     <script src="assets/js/core/theme.js"></script>
     <script src="assets/js/core/currency.js"></script>
-    <script src="assets/js/core/global-ux.js?v=20260824-v52"></script>
+    <script src="assets/js/core/global-ux.js?v=20260829-v2140"></script>
   
     <link rel="canonical" href="https://zeyad.store/track-order.html">
     <meta property="og:title" content="تتبع الطلب | زياد للتجارة | زياد للأعمال">
@@ -68,19 +68,20 @@
         <div class="page-header">
           <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
           <h1 data-vid="v-248cc038">تتبع طلبك</h1>
-          <p data-vid="v-8a463a1f">أدخل تفاصيل طلبك لمعرفة حالة الشحن والتوصيل.</p>
+          <p data-vid="v-8a463a1f">أدخل رقم الطلب ورقم الهاتف المستخدم فيه لمعرفة حالة الشحن والتوصيل.</p>
+          <p style="font-size: 0.85rem; opacity: 0.75; margin-top: 6px;">نطلب الرقمين معاً لحماية بيانات الطلبات من الاطلاع غير المصرّح به. <a href="account.html">سجّل الدخول</a> لعرض جميع طلباتك دون إدخال أي بيانات.</p>
         </div>
 
         <form class="track-form backend-form" action="/api/track-order" method="POST" id="trackForm" name="track-order">
           
           <div class="form-group">
-            <label for="orderNumber" class="form-label" data-vid="v-75cb8a4d">رقم الطلب (اختياري إذا أدخلت الهاتف)</label>
-            <input type="text" id="orderNumber" name="orderNumber" class="form-input" placeholder="مثال: ZFB-2026-000036" dir="ltr" style="text-align: right;" autocomplete="on" maxlength="160">
+            <label for="orderNumber" class="form-label" data-vid="v-75cb8a4d">رقم الطلب</label>
+            <input type="text" id="orderNumber" name="orderNumber" class="form-input" placeholder="مثال: ZFB-2026-000036" dir="ltr" style="text-align: right;" autocomplete="on" maxlength="160" required>
           </div>
 
           <div class="form-group">
             <label for="phone" class="form-label" data-vid="v-55219855">رقم الهاتف المستخدم في الطلب</label>
-            <input type="tel" id="phone" name="phone" class="form-input" placeholder="أدخل رقم الهاتف (مثال: 770420928)" dir="ltr" style="text-align: right;" autocomplete="tel" maxlength="20">
+            <input type="tel" id="phone" name="phone" class="form-input" placeholder="أدخل رقم الهاتف (مثال: 770420928)" dir="ltr" style="text-align: right;" autocomplete="tel" maxlength="20" required>
           </div>
 
           <button type="submit" class="btn-submit" data-vid="v-568f021a">
@@ -102,7 +103,10 @@
             if (orderParam && orderInput) orderInput.value = orderParam;
             if (phoneParam && phoneInput) phoneInput.value = phoneParam;
 
-            if ((orderParam || phoneParam) && form) {
+            // Auto-submit only when the URL carries both halves; with one of
+            // them the request is refused, and firing it anyway greets the
+            // visitor with an error they did not cause.
+            if (orderParam && phoneInput && phoneInput.value.trim() && form) {
               setTimeout(() => {
                 form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
               }, 200);
@@ -138,7 +142,7 @@
       </footer>
     </div>
 
-    <script src="site.js?v=1" defer=""></script>
+    <script src="site.js?v=20260829-v2140" defer=""></script>
     <script src="zfb-config.js"></script>
     <script src="products_db.js"></script>
     <script src="zfb-core.js" defer=""></script>

@@ -1,5 +1,16 @@
 const router = require('express').Router();
 const { getRepositories } = require('../../repositories');
+const { currentCustomerId } = require('../../middleware/customer-auth');
+
+/**
+ * A signed-in customer's wishlist is keyed on their id alone. The guest id is
+ * a caller-written header, so honouring it alongside a session would let a
+ * logged-in shopper read or write an arbitrary guest's list.
+ */
+function wishlistIdentity(req) {
+  const userId = currentCustomerId(req);
+  return { userId, guestId: userId ? null : (req.headers['x-guest-id'] || null) };
+}
 
 /**
  * Get current wishlist
@@ -7,8 +18,7 @@ const { getRepositories } = require('../../repositories');
 router.get('/', async (req, res) => {
   try {
     const repos = getRepositories();
-    const userId = req.session?.customer?.id;
-    const guestId = req.headers['x-guest-id'];
+    const { userId, guestId } = wishlistIdentity(req);
 
     if (!userId && !guestId) {
       return res.json({ success: true, items: [], count: 0 });
@@ -49,8 +59,7 @@ router.get('/', async (req, res) => {
 router.post('/toggle', async (req, res) => {
   try {
     const repos = getRepositories();
-    const userId = req.session?.customer?.id;
-    const guestId = req.headers['x-guest-id'];
+    const { userId, guestId } = wishlistIdentity(req);
     const { productId } = req.body;
 
     if (!userId && !guestId) {
@@ -76,7 +85,7 @@ router.post('/toggle', async (req, res) => {
 router.post('/merge', async (req, res) => {
   try {
     const repos = getRepositories();
-    const userId = req.session?.customer?.id;
+    const userId = currentCustomerId(req);
     const { guestId } = req.body;
 
     if (!userId || !guestId) {

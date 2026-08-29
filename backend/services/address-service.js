@@ -48,28 +48,45 @@ class AddressService {
   }
 
   /**
-   * Get single address by ID with security boundary check
+   * Get a single address, enforcing ownership.
+   *
+   * The old contract was "check ownership *if* an owner was supplied", which
+   * quietly meant "return anybody's address when neither was" -- and the route
+   * supplies neither for a caller with no session and no guest header. So
+   * `GET /api/addresses/7` with no cookies at all returned address 7,
+   * coordinates included.
+   *
+   * Ownership is now mandatory. A caller who cannot say who they are gets
+   * nothing. `internal: true` is the single explicit escape hatch, for the
+   * service's own post-write reads where ownership was established moments
+   * earlier by the very call doing the writing.
    */
-  async getAddressById(id, { customerId = null, guestId = null } = {}) {
+  async getAddressById(id, { customerId = null, guestId = null, internal = false } = {}) {
     const address = await this.repo.findById(id);
     if (!address) return null;
 
-    // Security check: if customerId or guestId provided, verify ownership
-    if (customerId && address.customer_id !== Number(customerId)) {
-      return null;
+    if (internal) return address;
+
+    if (customerId) {
+      return Number(address.customer_id) === Number(customerId) ? address : null;
     }
-    if (!customerId && guestId && address.guest_id !== String(guestId)) {
-      return null;
+    if (guestId) {
+      return String(address.guest_id) === String(guestId) ? address : null;
     }
-    return address;
+
+    return null;
   }
 
   /**
    * Create new address
    */
   async createAddress(data, { customerId = null, guestId = null } = {}) {
-    const effectiveCustomerId = customerId !== null ? customerId : (data.customerId || null);
-    const effectiveGuestId = guestId !== null ? guestId : (data.guestId || null);
+    // Ownership comes from the caller's context argument and never from the
+    // payload. `data` is a request body: falling back to data.customerId let
+    // an unauthenticated caller post {"customerId": 101, ...} and file an
+    // address into customer 101's address book.
+    const effectiveCustomerId = customerId;
+    const effectiveGuestId = customerId ? null : guestId;
 
     const title = (data.title || 'عنوان التوصيل').trim();
     const country = (data.country || 'اليمن').trim();
@@ -127,16 +144,19 @@ class AddressService {
       });
     });
 
-    return await this.getAddressById(createdId);
+    // Ownership was just established by this very insert.
+    return await this.getAddressById(createdId, { internal: true });
   }
 
   /**
    * Update address with security boundary check
    */
   async updateAddress(id, data, { customerId = null, guestId = null } = {}) {
-    const effectiveCustomerId = customerId !== null ? customerId : (data.customerId || null);
-    const effectiveGuestId = guestId !== null ? guestId : (data.guestId || null);
-    const existing = await this.getAddressById(id, { customerId: effectiveCustomerId, guestId: effectiveGuestId });
+    // Same rule as createAddress: the payload does not get a vote on whose
+    // address this is. Reading data.customerId here made the ownership check
+    // below self-approving -- the attacker supplied both the id being edited
+    // and the identity it was checked against.
+    const existing = await this.getAddressById(id, { customerId, guestId });
     if (!existing) {
       throw new Error('العنوان غير موجود أو لا تملك صلاحية الوصول إليه');
     }
@@ -196,7 +216,8 @@ class AddressService {
       });
     });
 
-    return await this.getAddressById(id);
+    // Ownership was verified at the top of this method.
+    return await this.getAddressById(id, { internal: true });
   }
 
   /**

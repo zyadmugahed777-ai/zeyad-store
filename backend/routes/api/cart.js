@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { cartService } = require('../../services/cart-service');
 const { currencyService } = require('../../services/currency-service');
 const { normalizePhone } = require('../../utils/helpers');
+const { currentCustomerId } = require('../../middleware/customer-auth');
 
 // Rate limiting map for coupon validations
 const couponRateMap = new Map();
@@ -22,13 +23,29 @@ function checkCouponRateLimit(ip) {
 }
 
 function getClientIdentity(req) {
-  const userId = req.session?.customer?.id || null;
-  let guestId = req.headers['x-guest-id'] || req.query.guestId || req.body.guestId || null;
-  if (!userId && !guestId) {
-    guestId = req.cookies?.zfb_guest_id || req.sessionID || 'guest_default';
+  const userId = currentCustomerId(req);
+
+  // A signed-in customer's cart is keyed on their id and nothing else. The
+  // guest id arrives in a header the caller writes, so honouring it alongside
+  // a session would let a logged-in shopper reach into an arbitrary guest
+  // basket -- and, worse, let cart writes be attributed to a bucket that is
+  // not theirs. Only a caller with no session gets a guest identity at all.
+  let guestId = null;
+  if (!userId) {
+    guestId = req.headers['x-guest-id'] || req.query.guestId || req.body.guestId
+      || req.cookies?.zfb_guest_id || req.sessionID || 'guest_default';
   }
+
   const currency = req.headers['x-currency'] || req.query.currency || req.body.currency || 'SAR';
-  const customerPhone = normalizePhone(req.session?.customer?.phone || req.query.phone || req.body.phone || req.headers['x-customer-phone']);
+
+  // The phone drives coupon eligibility ("one use per customer"), so for a
+  // signed-in customer it must come from the session. Letting the body
+  // override it would let someone spend a per-customer coupon on a stranger's
+  // allowance by quoting their number.
+  const customerPhone = userId
+    ? normalizePhone(req.session?.customer?.phone)
+    : normalizePhone(req.query.phone || req.body.phone || req.headers['x-customer-phone']);
+
   const city = (req.query.city || req.body.city || req.headers['x-city'] || '').trim();
   const province = (req.query.province || req.body.province || '').trim();
   const district = (req.query.district || req.body.district || '').trim();
@@ -194,13 +211,15 @@ router.delete('/clear', async (req, res) => {
 // Merge guest cart into user cart
 router.post('/merge', async (req, res) => {
   try {
-    const userId = req.session?.customer?.id;
-    const { guestId, currency = 'SAR', customerPhone } = req.body;
+    const userId = currentCustomerId(req);
+    const { guestId, currency = 'SAR' } = req.body;
 
     if (userId && guestId) {
       await cartService.mergeGuestCart(guestId, userId);
     }
 
+    // The phone comes from the session, not the body -- see getClientIdentity.
+    const customerPhone = userId ? normalizePhone(req.session?.customer?.phone) : null;
     const updatedCart = await cartService.getCart(userId, null, currency, customerPhone);
     res.json(formatCartResponse(updatedCart));
   } catch (error) {

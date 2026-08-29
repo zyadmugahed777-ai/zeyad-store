@@ -129,6 +129,10 @@ CREATE TABLE IF NOT EXISTS customers (
   notes TEXT,
   total_orders INTEGER DEFAULT 0,
   total_spent REAL DEFAULT 0,
+  -- NULL means "contact record created implicitly at checkout, not a login".
+  password_hash TEXT,
+  password_updated_at TEXT,
+  last_login_at TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );

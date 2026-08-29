@@ -7,17 +7,18 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
     <script src="assets/js/core/theme-engine.js"></script>
-    <link rel="stylesheet" href="styles.css?v=20260818-v38">
-    <link rel="stylesheet" href="production-polish.css?v=20260824-v52">
-    <link rel="stylesheet" href="responsive-pro.css?v=20260818-v38">
-  <link rel="stylesheet" href="mobile-first.css?v=10eb7059">
+    <link rel="stylesheet" href="styles.css?v=20260829-v2140">
+    <link rel="stylesheet" href="production-polish.css?v=20260829-v2140">
+    <link rel="stylesheet" href="responsive-pro.css?v=20260829-v2140">
+  <link rel="stylesheet" href="mobile-first.css?v=20260829-v2140">
 
     <!-- ZFB Core UX Systems -->
     <script src="assets/js/core/translations.js"></script>
     <script src="assets/js/core/i18n.js"></script>
     <script src="assets/js/core/theme.js"></script>
     <script src="assets/js/core/currency.js"></script>
-    <script src="assets/js/core/global-ux.js?v=20260824-v52"></script>
+    <script src="assets/js/core/global-ux.js?v=20260829-v2140"></script>
+    <script src="assets/js/core/auth.js?v=20260829-v2140"></script>
   
     <link rel="canonical" href="https://zeyad.store/account-reservations.html">
     <meta property="og:title" content="سجل الحجوزات والطلبات - زياد للتجارة | زياد للأعمال">
@@ -132,19 +133,36 @@
                 const container = document.getElementById("account-orders-container");
                 if (!container) return;
 
-                const phone = localStorage.getItem("zfb_customer_phone") || localStorage.getItem("user_phone") || "";
-                const guestId = localStorage.getItem("zfb.guest_id") || localStorage.getItem("zfb_guest_id") || "";
-                const name = localStorage.getItem("zfb_customer_name") || "";
-                
-                if (name && document.getElementById("sidebar-user-name")) {
-                  document.getElementById("sidebar-user-name").textContent = name;
+                // Identity comes from the server session. This page used to read a
+                // phone number out of localStorage and hand it to the API as ?phone=,
+                // which meant anyone could type a stranger's number into their own
+                // browser storage and read that person's entire order history.
+                const user = await window.ZFB_AUTH.ready();
+
+                if (!user || !user.id) {
+                  container.innerHTML =
+                    '<div style="text-align:center; padding:44px 20px; background:var(--surface-alt, rgba(255,255,255,0.02)); border:1px dashed var(--border-color, rgba(255,255,255,0.1)); border-radius:16px;">' +
+                    '<h3 style="font-size:1.15rem; margin-bottom:8px;">سجّل الدخول لعرض طلباتك</h3>' +
+                    '<p style="color:var(--muted, #9ca3af); font-size:0.95rem; margin-bottom:20px;">طلباتك مرتبطة بحسابك، ولن تظهر إلا بعد تسجيل الدخول.</p>' +
+                    '<a href="account.html" class="btn-primary" style="display:inline-flex; align-items:center; gap:8px; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:700;">تسجيل الدخول</a>' +
+                    '</div>';
+                  return;
                 }
-                if (phone && document.getElementById("sidebar-user-phone")) {
-                  document.getElementById("sidebar-user-phone").textContent = phone;
+
+                if (document.getElementById("sidebar-user-name")) {
+                  document.getElementById("sidebar-user-name").textContent = user.name || "عميلنا العزيز";
+                }
+                if (document.getElementById("sidebar-user-phone")) {
+                  document.getElementById("sidebar-user-phone").textContent = user.phone || "";
                 }
 
                 try {
-                  const res = await fetch(`/api/orders/my-orders?phone=${encodeURIComponent(phone)}&guestId=${encodeURIComponent(guestId)}`);
+                  // No identity parameters: the session cookie is the only thing
+                  // that decides whose orders come back.
+                  const res = await fetch("/api/orders/my-orders", {
+                    credentials: "same-origin",
+                    headers: { Accept: "application/json" }
+                  });
                   const data = await res.json();
                   const orders = (data && data.success && Array.isArray(data.orders)) ? data.orders : [];
 
@@ -219,7 +237,7 @@
                           ` : ''}
 
                           <div style="display: flex; justify-content: flex-end;">
-                            <a href="track-order.html?orderNumber=${encodeURIComponent(ord.order_id)}&phone=${encodeURIComponent(ord.phone || phone)}" class="btn-view-res" 
+                            <a href="track-order.html?orderNumber=${encodeURIComponent(ord.order_id)}" class="btn-view-res" 
                                style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; background: rgba(199,154,82,0.15); border: 1px solid var(--primary-gold, #c79a52); color: var(--primary-gold, #c79a52); text-decoration: none; font-weight: 700; font-size: 0.88rem;">
                               <span>تتبع تفاصيل الطلب</span>
                               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"></path></svg>
@@ -270,7 +288,7 @@
       </footer>
     </div>
   
-    <script src="site.js?v=1" defer=""></script>
+    <script src="site.js?v=20260829-v2140" defer=""></script>
     <script src="zfb-config.js"></script>
     <script src="products_db.js"></script>
     <script src="zfb-core.js" defer=""></script>

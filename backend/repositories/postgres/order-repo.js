@@ -316,42 +316,32 @@ class PostgresOrderRepo extends PostgresBaseRepository {
    * @returns {Array<Object>}
    */
   async findForTracking(orderNumberParam, cleanPhone) {
-    let orders = [];
+    // Both identifiers are required, and there is no fallback if the pair does
+    // not match.
+    //
+    // This method used to try three queries in turn: the pair, then the order
+    // number alone, then the phone alone. Because it fell through on an empty
+    // result, presenting an order number with a *wrong* phone did not fail --
+    // it silently retried without the phone and returned the order anyway. So
+    // the pair check it appeared to perform was decorative, and since order
+    // numbers run in sequence (ZFB-2026-000036), counting upwards exposed
+    // every customer's name, phone, email, address and total. The phone-alone
+    // branch was the mirror image: one phone number returned that person's
+    // entire purchase history.
+    //
+    // The permissive branches are gone rather than merely unused by the route,
+    // so no future caller can reintroduce the hole by reaching for this
+    // helper.
+    if (!orderNumberParam || !cleanPhone || cleanPhone.length < 8) return [];
 
-    if (orderNumberParam && cleanPhone && cleanPhone.length >= 8) {
-      orders = await this.db.prepare(`
-        SELECT o.*, c.first_name, c.last_name, c.phone, c.email
-        FROM orders o
-        JOIN customers c ON o.customer_id = c.id
-        WHERE (o.order_id = ? OR UPPER(o.order_id) = ? OR CAST(o.id AS TEXT) = ?)
-          AND (c.phone = ? OR c.phone ILIKE ?)
-        ORDER BY o.id DESC
-      `).all(orderNumberParam, orderNumberParam.toUpperCase(), orderNumberParam, cleanPhone, `%${cleanPhone}%`);
-    }
-
-    if (!orders || orders.length === 0) {
-      if (orderNumberParam) {
-        orders = await this.db.prepare(`
-          SELECT o.*, c.first_name, c.last_name, c.phone, c.email
-          FROM orders o
-          JOIN customers c ON o.customer_id = c.id
-          WHERE o.order_id = ? OR UPPER(o.order_id) = ? OR CAST(o.id AS TEXT) = ?
-          ORDER BY o.id DESC
-        `).all(orderNumberParam, orderNumberParam.toUpperCase(), orderNumberParam);
-      }
-    }
-
-    if (!orders || orders.length === 0) {
-      if (cleanPhone && cleanPhone.length >= 8) {
-        orders = await this.db.prepare(`
-          SELECT o.*, c.first_name, c.last_name, c.phone, c.email
-          FROM orders o
-          JOIN customers c ON o.customer_id = c.id
-          WHERE c.phone = ? OR c.phone ILIKE ?
-          ORDER BY o.id DESC
-        `).all(cleanPhone, `%${cleanPhone}%`);
-      }
-    }
+    const orders = await this.db.prepare(`
+      SELECT o.*, c.first_name, c.last_name, c.phone, c.email
+      FROM orders o
+      JOIN customers c ON o.customer_id = c.id
+      WHERE (o.order_id = ? OR UPPER(o.order_id) = ? OR CAST(o.id AS TEXT) = ?)
+        AND c.phone = ?
+      ORDER BY o.id DESC
+    `).all(orderNumberParam, String(orderNumberParam).toUpperCase(), orderNumberParam, cleanPhone);
 
     return orders || [];
   }

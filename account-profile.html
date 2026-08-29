@@ -7,17 +7,17 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
     <script src="assets/js/core/theme-engine.js"></script>
-    <link rel="stylesheet" href="styles.css?v=20260818-v38">
-    <link rel="stylesheet" href="production-polish.css?v=20260824-v52">
-    <link rel="stylesheet" href="responsive-pro.css?v=20260818-v38">
-  <link rel="stylesheet" href="mobile-first.css?v=10eb7059">
+    <link rel="stylesheet" href="styles.css?v=20260829-v2140">
+    <link rel="stylesheet" href="production-polish.css?v=20260829-v2140">
+    <link rel="stylesheet" href="responsive-pro.css?v=20260829-v2140">
+  <link rel="stylesheet" href="mobile-first.css?v=20260829-v2140">
 
     <!-- ZFB Core UX Systems -->
     <script src="assets/js/core/translations.js"></script>
     <script src="assets/js/core/i18n.js"></script>
     <script src="assets/js/core/theme.js"></script>
     <script src="assets/js/core/currency.js"></script>
-    <script src="assets/js/core/global-ux.js?v=20260824-v52"></script>
+    <script src="assets/js/core/global-ux.js?v=20260829-v2140"></script>
   
     <link rel="canonical" href="https://zeyad.store/account-profile.html">
     <meta property="og:title" content="الملف الشخصي والعناوين - زياد للتجارة | زياد للأعمال">
@@ -111,7 +111,7 @@
               <p data-vid="v-d41578c4">تستخدم هذه البيانات لتسهيل عملية التواصل والطلب.</p>
             </div>
             
-            <form class="profile-form-grid" id="profileForm" aria-label="تحديث البيانات الشخصية" method="POST" action="/api/auth/profile">
+            <form class="profile-form-grid" id="profileForm" aria-label="تحديث البيانات الشخصية">
               <div class="profile-form-group">
                 <label class="form-label" for="firstName" data-vid="v-d43df817">الاسم الأول <span class="req" data-vid="v-0ce9f176">*</span></label>
                 <input class="form-input" type="text" id="firstName" name="firstName" placeholder="أدخل اسمك الأول" required="" autocomplete="given-name" maxlength="80">
@@ -210,10 +210,10 @@
     </footer>
   </div>
 
-  <script src="site.js?v=1" defer=""></script>
+  <script src="site.js?v=20260829-v2140" defer=""></script>
   <script src="zfb-config.js"></script>
   <script src="products_db.js"></script>
-  <script src="assets/js/core/auth.js"></script>
+  <script src="assets/js/core/auth.js?v=20260829-v2140"></script>
   <script>
     async function loadSavedAddresses() {
       const grid = document.getElementById('savedAddressesGrid');
@@ -265,9 +265,18 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      const user = window.ZFB_AUTH ? window.ZFB_AUTH.getUser() : null;
-      if (user) {
+    document.addEventListener('DOMContentLoaded', async () => {
+      // The server decides who this is. Reading it from localStorage (as this
+      // page used to) meant the form could be pre-filled with any identity a
+      // visitor typed into their own browser storage.
+      const user = window.ZFB_AUTH ? await window.ZFB_AUTH.ready() : null;
+
+      if (!user || !user.id) {
+        window.location.href = 'account.html';
+        return;
+      }
+
+      {
         const fn = document.getElementById('firstName');
         const ln = document.getElementById('lastName');
         const ph = document.getElementById('phone');
@@ -277,7 +286,17 @@
 
         if (fn && user.firstName) fn.value = user.firstName;
         if (ln && user.lastName) ln.value = user.lastName;
-        if (ph && user.phone) ph.value = user.phone;
+        if (ph && user.phone) {
+          ph.value = user.phone;
+          // The phone number is the account identity; changing it is an
+          // operator action, and /api/auth/profile ignores it. Showing it as
+          // an editable field would promise a change that never happens.
+          ph.readOnly = true;
+          ph.setAttribute('aria-readonly', 'true');
+          ph.title = 'رقم الهاتف هو معرّف حسابك. لتغييره تواصل مع خدمة العملاء.';
+          ph.style.opacity = '0.75';
+          ph.style.cursor = 'not-allowed';
+        }
         if (em && user.email) em.value = user.email;
         if (nameHeader) nameHeader.textContent = user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim();
         if (emailHeader) emailHeader.textContent = user.email || user.phone || 'حساب مفعل';
@@ -334,12 +353,21 @@
           e.preventDefault();
           const firstName = document.getElementById('firstName')?.value.trim();
           const lastName = document.getElementById('lastName')?.value.trim();
-          const phone = document.getElementById('phone')?.value.trim();
           const email = document.getElementById('email')?.value.trim();
 
-          if (window.ZFB_AUTH) {
-            await window.ZFB_AUTH.updateProfile({ firstName, lastName, phone, email, name: `${firstName} ${lastName}`.trim() });
+          if (!window.ZFB_AUTH) return;
+
+          try {
+            // No phone: the endpoint does not accept a change of identity.
+            await window.ZFB_AUTH.updateProfile({
+              firstName, lastName, email,
+              name: `${firstName} ${lastName}`.trim()
+            });
             alert('تم حفظ البيانات بنجاح');
+          } catch (err) {
+            // The failure used to be swallowed and the page said nothing,
+            // so a rejected save looked exactly like a successful one.
+            alert(err.message || 'تعذر حفظ البيانات، حاول مرة أخرى');
           }
         });
       }

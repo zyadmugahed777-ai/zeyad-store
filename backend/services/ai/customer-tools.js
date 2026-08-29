@@ -4,6 +4,7 @@ const { searchProductsHybrid, getFeaturedRecommendations, getComplementaryRecomm
 const { createCustomerRequest, getCustomerRequest } = require('./customer-requests');
 const { logActionAudit } = require('./audit-service');
 const { generateOrderId } = require('../../utils/order-number');
+const { normalizePhone } = require('../../utils/helpers');
 
 async function getActiveCartId(repos, userId, guestId) {
   if (userId) {
@@ -763,7 +764,14 @@ async function executeCustomerTool(name, args = {}, context = {}) {
         return { success: false, error: 'لم يتم العثور على طلب بهذا الرقم. تأكد من صحة رقم الطلب.' };
       }
 
-      if (!order.customer_phone.includes(phone) && !phone.includes(order.customer_phone)) {
+      // Compare normalized numbers for equality, not substrings. The previous
+      // two-way `includes` test made the check a formality: `phone: "7"` is a
+      // substring of practically every Yemeni number on file, so a single
+      // digit satisfied it and the enumeration this guard exists to stop was
+      // still wide open. It also threw outright when an order's customer had
+      // no phone recorded, since null has no .includes.
+      const orderPhone = normalizePhone(order.customer_phone);
+      if (!orderPhone || orderPhone !== normalizePhone(phone)) {
         return { success: false, error: 'رقم الهاتف المدخل لا يتطابق مع الرقم المسجل في الطلب لأسباب أمنية.' };
       }
 
@@ -830,8 +838,11 @@ async function executeCustomerTool(name, args = {}, context = {}) {
       const req = await getCustomerRequest(args.request_id);
       if (!req) return { success: false, error: 'لم يتم العثور على تذكرة بهذا الرقم.' };
 
-      const onFile = String(req.phone || '');
-      if (!onFile || (!onFile.includes(phone) && !phone.includes(onFile))) {
+      // Normalized equality, not a substring test -- the same bypass closed on
+      // track_order above: a single digit is a substring of nearly every
+      // number on file and satisfied the old two-way `includes` check.
+      const onFile = normalizePhone(req.phone);
+      if (!onFile || onFile !== normalizePhone(phone)) {
         return { success: false, error: 'رقم الهاتف المدخل لا يتطابق مع الرقم المسجل في التذكرة لأسباب أمنية.' };
       }
 
