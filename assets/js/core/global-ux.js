@@ -839,25 +839,27 @@
     // a shadow once content scrolls beneath it -- the background is
     // translucent with a backdrop blur, so without a boundary the header and
     // the page underneath visually run together. Bound once per page.
-    if (!nav.dataset.stuckWatch) {
-      nav.dataset.stuckWatch = '1';
-      // Read the offset from whichever element is actually the scroller.
-      // Normally that is the viewport (window.scrollY), but some of this
-      // site's pages put the scroll on <body> via overflow-y, and window.scrollY
-      // stays 0 there -- the shadow would simply never appear.
+    // The scrolled-header state already exists in this codebase: zfb-core.js
+    // adds `body.nav-scrolled` past 40px, and production-polish.css styles it
+    // (tighter padding, a shadow, a near-opaque background). But zfb-core.js
+    // is absent from ten pages -- the homepage among them -- so on those the
+    // header stayed in its resting state no matter how far you scrolled.
+    //
+    // This runs the same toggle, with the same class and the same 40px
+    // threshold, from a file every page loads. On the 61 pages that also have
+    // zfb-core.js both handlers agree exactly, so the duplicate is harmless.
+    if (!document.documentElement.dataset.navScrollWatch) {
+      document.documentElement.dataset.navScrollWatch = '1';
       const scrollOffset = () =>
         window.scrollY ||
         document.documentElement.scrollTop ||
         (document.body ? document.body.scrollTop : 0) ||
         0;
-      const markStuck = () => {
-        nav.classList.toggle('is-stuck', scrollOffset() > 4);
+      const markScrolled = () => {
+        document.body.classList.toggle('nav-scrolled', scrollOffset() > 40);
       };
-      // A scroll on <body> does not reach window in every browser, so listen
-      // on document too (capture, because scroll does not bubble).
-      window.addEventListener('scroll', markStuck, { passive: true });
-      document.addEventListener('scroll', markStuck, { passive: true, capture: true });
-      markStuck();
+      window.addEventListener('scroll', markScrolled, { passive: true });
+      markScrolled();
     }
 
     syncDesktopNavState();
