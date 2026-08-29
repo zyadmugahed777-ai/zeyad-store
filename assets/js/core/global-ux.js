@@ -5,7 +5,7 @@
 (function() {
   if (!window.ZFB_AUTH) {
     const s = document.createElement('script');
-    s.src = 'assets/js/core/auth.js';
+    s.src = 'assets/js/core/auth.js?v=20260829-v1';
     document.head.appendChild(s);
   }
 
