@@ -7,17 +7,17 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
     <script src="assets/js/core/theme-engine.js"></script>
-    <link rel="stylesheet" href="styles.css?v=20260820-v51">
-    <link rel="stylesheet" href="production-polish.css?v=20260824-v52">
-    <link rel="stylesheet" href="responsive-pro.css?v=20260820-v51">
-  <link rel="stylesheet" href="mobile-first.css?v=10eb7059">
+    <link rel="stylesheet" href="styles.css?v=20260829-v2114">
+    <link rel="stylesheet" href="production-polish.css?v=20260829-v2114">
+    <link rel="stylesheet" href="responsive-pro.css?v=20260829-v2114">
+  <link rel="stylesheet" href="mobile-first.css?v=20260829-v2114">
 
     <!-- ZFB Core UX Systems -->
     <script src="assets/js/core/translations.js"></script>
     <script src="assets/js/core/i18n.js"></script>
     <script src="assets/js/core/theme.js"></script>
     <script src="assets/js/core/currency.js"></script>
-    <script src="assets/js/core/global-ux.js?v=20260824-v52"></script>
+    <script src="assets/js/core/global-ux.js?v=20260829-v2118"></script>
   
     <link rel="canonical" href="https://zeyad.store/account.html">
     <meta property="og:title" content="مساحتي الخاصة - زياد للتجارة | زياد للأعمال">
@@ -327,11 +327,11 @@
 }
 </style>
 
-<!-- Inline addToCart removed to allow global site.js logic -->
+<!-- Inline addToCart removed to allow global site.js?v=20260829-v2114 logic -->
 <!-- END FLOATING CART INJECTION -->
-  <script src="site.js?v=1" defer=""></script>
+  <script src="site.js?v=20260829-v2114" defer=""></script>
 
-  <script src="assets/js/core/auth.js?v=20260829-v1"></script>
+  <script src="assets/js/core/auth.js?v=20260829-v2114"></script>
   <script>
     /**
      * The حسابي hub.
@@ -388,7 +388,7 @@
         if (contactHeader) contactHeader.textContent = user.phone || '';
         if (avatar) avatar.textContent = (displayName[0] || 'ع').toUpperCase();
 
-        // Toggling the `hidden` attribute is not enough here: styles.css gives
+        // Toggling the `hidden` attribute is not enough here: styles.css?v=20260829-v2114 gives
         // .account-sidebar, .account-hero and .account-action-grid explicit
         // display rules, and an author `display` beats the UA stylesheet's
         // [hidden] { display: none }. The element stayed on screen. Clearing an

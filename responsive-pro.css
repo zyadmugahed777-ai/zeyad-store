@@ -4725,3 +4725,170 @@ html, body {
   }
 }
 
+
+/* ===========================================================================
+   DESKTOP / LAPTOP LAYOUT  (min-width: 769px)
+   ---------------------------------------------------------------------------
+   Everything below is scoped above the mobile breakpoint and cannot affect
+   phones. It exists because the footer and the injected header controls had
+   no desktop rules at all.
+
+   The footer: .footer-grid, .footer-bottom-flex, .social-links and
+   .payment-methods were each styled in responsive-pro.css -- but every one of
+   those rules sits inside @media (max-width: 768px). Above 768px they simply
+   did not exist, so .footer-grid fell back to display:block and its four
+   .footer-col children stacked one under another. Measured on about.html at
+   1440x900: columns starting at y=1909, 2048, 2218 and 2389, and a 693px-tall
+   footer that was a single narrow ribbon of text down a wide screen.
+   =========================================================================== */
+@media (min-width: 769px) {
+
+  /* auto-fit rather than a fixed four-column track. Eleven pages ship a
+     truncated footer carrying only one or two .footer-col children (the
+     account and login pages among them), and a hard `repeat(4, 1fr)` would
+     leave two or three empty cells beside them. auto-fit collapses to however
+     many columns the page actually has, so every footer variant lays out. */
+  .site-footer .footer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 30px 40px;
+    align-items: start;
+  }
+
+  .site-footer .footer-top {
+    padding: 52px 0 34px;
+  }
+
+  .site-footer .footer-col h3,
+  .site-footer .footer-col h4 {
+    margin: 0 0 16px;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+
+  .site-footer .footer-col ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+  }
+
+  .site-footer .footer-col ul a {
+    text-decoration: none;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    transition: color 0.18s ease, padding-inline-start 0.18s ease;
+  }
+
+  .site-footer .footer-col ul a:hover {
+    color: var(--gold, #c79a52);
+    padding-inline-start: 4px;
+  }
+
+  /* The brand column carries a paragraph and the social row, so it earns more
+     room than a plain link list. */
+  .site-footer .footer-col.brand-col {
+    grid-column: span 1;
+    max-width: 340px;
+  }
+
+  .site-footer .footer-col.brand-col p {
+    font-size: 0.9rem;
+    line-height: 1.75;
+    margin: 0 0 18px;
+  }
+
+  .site-footer .social-links {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .site-footer .social-links a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--line, rgba(199, 154, 82, 0.24));
+    background: rgba(199, 154, 82, 0.07);
+    transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  }
+
+  .site-footer .social-links a:hover {
+    transform: translateY(-2px);
+    background: rgba(199, 154, 82, 0.16);
+    border-color: var(--gold, #c79a52);
+  }
+
+  /* The bottom strip: copyright on one side, payment marks on the other,
+     rather than both stacked full-width. */
+  .site-footer .footer-bottom {
+    border-top: 1px solid var(--line, rgba(199, 154, 82, 0.2));
+    padding: 18px 0;
+  }
+
+  .site-footer .footer-bottom-flex {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .site-footer .footer-bottom .copyright {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+
+  .site-footer .payment-methods {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* ---------------------------------------------------------------------
+     Header controls injected by global-ux.js (buildDesktopNavActions).
+     .nav-icon-btn itself is already styled by production-polish.css inside
+     @media (min-width: 992px); these rules cover only the two parts that
+     markup did not previously exist for -- the currency pill's label and the
+     cart total -- and they start at 769px so a small laptop is not left with
+     an unstyled control.
+     --------------------------------------------------------------------- */
+  .main-nav .nav-actions .zfb-desktop-currency {
+    font-weight: 800;
+    font-size: 0.82rem;
+    gap: 6px;
+  }
+
+  .main-nav .nav-actions .zfb-desktop-currency svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+
+  .main-nav .nav-actions .cart {
+    gap: 8px;
+  }
+
+  .main-nav .nav-actions .zfb-cart-total {
+    font-weight: 800;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    color: var(--gold, #c79a52);
+  }
+
+  .main-nav .nav-actions .zfb-cart-total[hidden] {
+    display: none;
+  }
+
+  /* The nav is already position:sticky in styles.css. This only marks the
+     stuck state so the bar separates from the content scrolling under it --
+     without it the translucent background makes the boundary hard to read. */
+  .main-nav.is-stuck {
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.09);
+  }
+}

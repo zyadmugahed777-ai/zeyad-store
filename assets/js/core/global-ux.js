@@ -669,6 +669,200 @@
     });
   }
 
+  // ---------------------------------------------
+  // Desktop header actions
+  //
+  // The mobile header is built here, in one place, for every page. The desktop
+  // one was hand-written into each HTML file instead -- and had drifted into
+  // 31 different versions across 68 pages. Eleven of them had no cart at all,
+  // and not one had a currency switcher or a dark-mode toggle, even though
+  // both exist on mobile and both are wired to site-wide APIs.
+  //
+  // So the desktop actions are built the same way the mobile header is: from
+  // one definition, at runtime. Editing 71 files would have produced a 32nd
+  // variant the first time a page was touched.
+  //
+  // Scope is deliberately narrow. Only .nav-actions is replaced -- never the
+  // brand block or the search form, which are the two header elements the
+  // visual editor actually stores overrides for (v-ecc6fbe6, v-0c41daec).
+  // Nothing here runs on mobile.
+  // ---------------------------------------------
+  const DESKTOP_NAV_MARKER = 'data-zfb-desktop-nav';
+
+  function moonIcon() {
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+  }
+  function sunIcon() {
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
+  }
+
+  function currencyLabel() {
+    if (!window.ZFB_CURRENCY) return 'ر.ي';
+    return window.ZFB_CURRENCY.getCurrency() === 'SAR' ? 'ر.س' : 'ر.ي';
+  }
+
+  function cartTotalLabel() {
+    try {
+      if (window.ZFB && window.ZFB.Cart && typeof window.ZFB.Cart.total === 'function') {
+        const total = window.ZFB.Cart.total();
+        if (!total) return '';
+        if (window.ZFB_CURRENCY && typeof window.ZFB_CURRENCY.format === 'function') {
+          return window.ZFB_CURRENCY.format(total);
+        }
+        return String(Math.round(total));
+      }
+    } catch (_) { /* cart not ready yet; the sync below fills it in later */ }
+    return '';
+  }
+
+  /**
+   * Keep the injected controls showing the truth. Called on first build and
+   * again whenever the cart, the currency or the theme changes, so the header
+   * never displays a stale total or the wrong currency after a soft update.
+   */
+  function syncDesktopNavState() {
+    const nav = document.querySelector('.nav-actions[' + DESKTOP_NAV_MARKER + ']');
+    if (!nav) return;
+
+    const count = getCartCount();
+    const countEl = nav.querySelector('.cart b');
+    if (countEl) countEl.textContent = count;
+
+    const totalEl = nav.querySelector('[data-desktop-cart-total]');
+    if (totalEl) {
+      const label = cartTotalLabel();
+      totalEl.textContent = label;
+      // An empty basket should not leave a stray separator hanging in the bar.
+      totalEl.hidden = !label;
+    }
+
+    const currEl = nav.querySelector('[data-desktop-currency-label]');
+    if (currEl) currEl.textContent = currencyLabel();
+
+    // theme.js owns the icon inside .theme-toggle-btn -- it rewrites the
+    // innerHTML of every such button on each theme change. We only set the
+    // correct starting icon, because this button is created after theme.js has
+    // already done its initial pass.
+    const themeBtn = nav.querySelector('[data-desktop-theme-toggle]');
+    if (themeBtn && !themeBtn.dataset.iconReady) {
+      const isDark = window.ZFB_THEME ? window.ZFB_THEME.getTheme() === 'dark' : false;
+      themeBtn.innerHTML = isDark ? sunIcon() : moonIcon();
+      themeBtn.dataset.iconReady = '1';
+    }
+  }
+
+  function buildDesktopNavActions() {
+    if (isMobileViewport()) return;
+    if (document.body.classList.contains('admin-page')) return;
+
+    const nav = document.querySelector('nav.main-nav');
+    if (!nav) return;
+
+    let actions = nav.querySelector('.nav-actions');
+    if (actions && actions.hasAttribute(DESKTOP_NAV_MARKER)) {
+      syncDesktopNavState();
+      return;
+    }
+
+    // Three pages (couches, furniture, furniture-catalog) ship a main-nav with
+    // no .nav-actions at all, so there is nothing to replace -- create it.
+    if (!actions) {
+      actions = document.createElement('div');
+      nav.appendChild(actions);
+    }
+
+    actions.className = 'nav-actions';
+    actions.setAttribute(DESKTOP_NAV_MARKER, '');
+    actions.innerHTML = `
+      <a href="offers.html">العروض</a>
+      <a href="best-sellers.html">الأكثر مبيعا</a>
+
+      <a class="nav-icon-btn" href="account.html" aria-label="حسابي" title="حسابي">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+      </a>
+
+      <a class="nav-icon-btn" href="wishlist.html" aria-label="المفضلة" title="المفضلة">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"></path></svg>
+      </a>
+
+      <button type="button" class="nav-icon-btn zfb-desktop-currency" data-desktop-currency-toggle
+              aria-label="تغيير العملة" title="تبديل العملة بين الريال اليمني والسعودي">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path></svg>
+        <span data-desktop-currency-label>${currencyLabel()}</span>
+      </button>
+
+      <button type="button" class="nav-icon-btn theme-toggle-btn" data-desktop-theme-toggle
+              aria-label="تغيير الوضع النهاري والليلي" title="تغيير الوضع النهاري والليلي"></button>
+
+      <div class="dropdown-wrapper">
+        <button type="button" class="nav-icon-btn more-menu-btn" aria-expanded="false" aria-label="المزيد" title="المزيد">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.5"></circle><circle cx="12" cy="5" r="1.5"></circle><circle cx="12" cy="19" r="1.5"></circle></svg>
+        </button>
+        <div class="more-dropdown">
+          <a href="category.html">الأقسام</a>
+          <a href="compare.html">المقارنة</a>
+          <a href="search.html?q=%D8%A7%D9%84%D8%AC%D8%AF%D9%8A%D8%AF">الجديد</a>
+          <a href="track-order.html">تتبع الطلب</a>
+          <a href="delivery.html">سياسة وأسعار التوصيل</a>
+          <a href="branches.html">الفروع</a>
+          <a href="contact.html">تواصل معنا</a>
+          <a href="faq.html">الأسئلة الشائعة</a>
+          <a href="returns.html">سياسة الإرجاع</a>
+          <a href="terms.html">الشروط والأحكام</a>
+          <a href="privacy.html">سياسة الخصوصية</a>
+          <a href="about.html">من نحن</a>
+        </div>
+      </div>
+
+      <a class="cart" href="cart.html" aria-label="السلة" title="السلة">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h14l-1.6 8.1a2 2 0 0 1-2 1.6H9.2a2 2 0 0 1-2-1.7L5.7 4H3"></path><path d="M9 21h.1M18 21h.1"></path></svg>
+        <b>0</b>
+        <span class="zfb-cart-total" data-desktop-cart-total hidden></span>
+      </a>
+    `;
+
+    // The currency control has no site-wide handler to inherit, so wire it.
+    actions.querySelector('[data-desktop-currency-toggle]')?.addEventListener('click', () => {
+      if (!window.ZFB_CURRENCY) return;
+      const next = window.ZFB_CURRENCY.getCurrency() === 'SAR' ? 'YER' : 'SAR';
+      window.ZFB_CURRENCY.setCurrency(next);
+      syncDesktopNavState();
+    });
+
+    // theme.js keeps the icon in step but attaches no click handler of its own
+    // -- it only ever syncs. Without this the button would be inert.
+    actions.querySelector('[data-desktop-theme-toggle]')?.addEventListener('click', () => {
+      if (window.ZFB_THEME) window.ZFB_THEME.toggle();
+    });
+
+    // The nav is already position:sticky. Mark the stuck state so the bar gets
+    // a shadow once content scrolls beneath it -- the background is
+    // translucent with a backdrop blur, so without a boundary the header and
+    // the page underneath visually run together. Bound once per page.
+    if (!nav.dataset.stuckWatch) {
+      nav.dataset.stuckWatch = '1';
+      // Read the offset from whichever element is actually the scroller.
+      // Normally that is the viewport (window.scrollY), but some of this
+      // site's pages put the scroll on <body> via overflow-y, and window.scrollY
+      // stays 0 there -- the shadow would simply never appear.
+      const scrollOffset = () =>
+        window.scrollY ||
+        document.documentElement.scrollTop ||
+        (document.body ? document.body.scrollTop : 0) ||
+        0;
+      const markStuck = () => {
+        nav.classList.toggle('is-stuck', scrollOffset() > 4);
+      };
+      // A scroll on <body> does not reach window in every browser, so listen
+      // on document too (capture, because scroll does not bubble).
+      window.addEventListener('scroll', markStuck, { passive: true });
+      document.addEventListener('scroll', markStuck, { passive: true, capture: true });
+      markStuck();
+    }
+
+    syncDesktopNavState();
+  }
+
   function initGlobalUx() {
     ensureDualFloatingButtons();
     if (isMobileViewport()) {
@@ -676,9 +870,29 @@
       buildMobileDrawer();
       buildMobileBottomBar();
     } else {
+      buildDesktopNavActions();
       buildMobileDrawer();
       removeMobileChrome();
     }
+
+    // Keep the injected controls truthful, and rebuild when the viewport
+    // crosses the breakpoint (a laptop that gets a window resized, or a tablet
+    // rotated, must not be left with the wrong header).
+    ['zfb-cart-updated', 'zfb-state-change', 'zfb-currency-change', 'zfb-theme-change']
+      .forEach(evt => window.addEventListener(evt, syncDesktopNavState));
+
+    let wasMobile = isMobileViewport();
+    window.addEventListener('resize', () => {
+      const nowMobile = isMobileViewport();
+      if (nowMobile === wasMobile) return;
+      wasMobile = nowMobile;
+      if (nowMobile) {
+        buildMobileAppHeader();
+      } else {
+        removeMobileChrome();
+        buildDesktopNavActions();
+      }
+    });
 
     // ---------------------------------------------
     // Mobile Bottom App Navigation Bar
